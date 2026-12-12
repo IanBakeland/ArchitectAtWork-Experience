@@ -25,6 +25,27 @@ into one sharp product.
   tags; the QR code to join with a phone is printed next to the wall. The operator gets a separate, clearly technical layer that is
   never shown during normal operation.
 
+## 1a. One image, three experiences
+
+The TouchWall, the LED portal and the hallway show **the same particle system** (`src/wall/engine.js`):
+the same photos, web, materials, bridges and colour pipeline. They differ only in how people reach it
+and in a few values each page sets before the engine starts; the wall's own values are never changed
+by the other two.
+
+| | TouchWall | LED portal | Hallway |
+|---|---|---|---|
+| Input | hands on the wall (LiDAR), phones | phones only; the mouse moves the view | people walking past (Kinect / webcam), the mouse to test |
+| Gesture → response | touch = a material under the hand | a phone's pick = a material in its place | walking = a wake (0.9 m, a hand's is 0.45 m); standing 0.5 s = a material |
+| Text on the image | innovation words, hidden names, *TOUCH & EXPLORE* | words and hidden names, smaller (`textHeight` 0.14 m); no call to touch | none: no words, no names, no instruction |
+| Materials | up to 4, 1.7 m | up to 6 (one per phone place), 0.8 m, three per LED wall | as the wall |
+| Forms | the wall's seed | its own seed (11), so the portal does not repeat the wall | the wall's |
+| When nobody is there | the web drifts; the web opens for someone who walks up | the web drifts | an invisible visitor forms a material now and then |
+| Sound | none | none | soft, follows the image (docs/hallway.md, *Design notes*) |
+
+Shared conventions: everything eases (no cuts), colour comes only from the photos, visitors never see
+technical information, and the raw colour pipeline (no tone mapping) is kept on every page; the portal
+renders its 3D model in sRGB and undoes that on the LED walls, so they look like the wall.
+
 ## 2. The particle image
 
 A black wall, 6 m wide in the simulation (its height follows the screen), filled by

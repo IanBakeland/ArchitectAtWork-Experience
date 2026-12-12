@@ -230,10 +230,84 @@ Node driver was ported from, line by line.
 - **Wall size:** designed for about **7 × 3 m**. The far bottom corners are then ~4.6 m
   from the lidar, where neighbouring rays are ~58 mm apart, so a palm catches only 1–2
   rays. The detector allows for that (see §11).
-- **Computer:** macOS or Linux with Node 20.19+ / 22.12+, and a browser with
+- **Computer:** macOS, Windows 10/11 or Linux with Node 20.19+ / 22.12+, and a browser with
   WebGPU (Chrome or Edge; Safari 26). The projector or LED wall shows the browser full screen.
+  What differs per platform: §3a.
 - **Check the sensor on its own:** `node bridge/lidar.js` prints port, model, firmware,
   health and the scan rate of 20 turns.
+
+---
+
+## 3a. Windows and macOS
+
+Both are first-class platforms. Development happens mostly on macOS; the hallway's Kinect runs only on
+Windows. Everything except the hallway's sensor is the same code on both: the pages run in Chromium (a
+browser or the desktop app's Electron), the bridge in Node.
+
+**What runs where**
+
+| | macOS | Windows 10/11 |
+|---|---|---|
+| TouchWall (`index.html`) | yes | yes |
+| LED portal (`portal.html`) | yes | yes |
+| Hallway (`hallway.html`) | webcam + MediaPipe (default) | Kinect v2 (default), webcam as fallback or with `?kinect=camera` |
+| LiDAR RPLIDAR C1 | `/dev/cu.usbserial-*`, driver built in | `COM3` etc., found by its CP2102N chip (USB vendor id 10C4) |
+| ESP32 distance sensor | `/dev/cu.usbmodem*` / `cu.usbserial-*` | a `COM` port |
+| Hallway GPU without WebGPU | WebGL2 field | WebGL2 field (e.g. an Intel HD 4000 without a Direct3D 12 driver) |
+| Desktop app installer | `.dmg` (arm64) | NSIS `.exe` (x64) |
+
+**Platform-specific code.** The platform is decided in three places only, each for its own process:
+
+| Where | Decides | Platform-specific modules behind it |
+|---|---|---|
+| `pickSource()` in `src/hallway/tracking.js` (the page; tested in `test/hallway.test.js`) | the hallway's tracking: Kinect on Windows, webcam elsewhere | **Windows:** `src/hallway/tracking/kinect.js` (WebSocket client) → `kinect-bridge/` (C#, Kinect for Windows SDK 2.0, `KinectBridge.exe`). **macOS:** `src/hallway/tracking/camera.js` + `detector.worker.js` → MediaPipe in `public/hallway/mediapipe/` |
+| `findPort()` in `bridge/lidar.js` (Node) | how the lidar's serial port is found | Windows: serialport's port list by vendor id; macOS / Linux: the `/dev` names |
+| `process.platform` in `electron/` (the desktop app) | starting `KinectBridge.exe` (Windows), the camera permission prompt and the Spaces check (macOS), `taskkill` for a child's process tree (Windows), shortcuts | — |
+
+A provider is loaded only when chosen (a dynamic `import()`): MediaPipe (~22 MB) is never fetched on
+Windows, the Kinect client never on macOS, and the Kinect SDK is only ever touched by `KinectBridge.exe`,
+never by the page. Every provider sends the Kinect bridge's message format, so nothing after
+`tracking.js` knows which sensor runs (docs/hallway.md, *Bridge messages*).
+
+**Windows setup**
+
+1. Node 20.19+ or 22.12+ and Git; `npm install` (serialport ships a prebuilt Windows binary).
+2. **LiDAR:** plug it in with the USB-A cable. Windows normally installs the Silicon Labs CP210x driver
+   by itself; if no new `COM` port appears in Device Manager, install Silicon Labs' *CP210x VCP* driver.
+   Check with `node bridge/lidar.js`.
+3. **ESP32 distance sensor:** a board with a CH34x chip may need WCH's CH340 driver. A board with a
+   CP210x chip looks like the lidar: name its port (`SENSOR=COM5`, or `sensor` in `settings.json`).
+4. **Hallway with a Kinect v2** (docs/hallway.md, *Kinect*): Intel or AMD PC, USB 3.0 port without a
+   hub, the *Kinect Adapter for Windows*, and the *Kinect for Windows Runtime 2.0* (or SDK 2.0, which
+   includes it and the *Kinect Configuration Verifier*). Not on Windows on ARM or in a virtual machine.
+   To run from source, build the bridge once with `kinect-bridge\build.bat` (the C# compiler that comes
+   with Windows, against the SDK; no Visual Studio needed); the installers contain it already.
+   Without the runtime the hallway says so and switches to the webcam after 10 s.
+5. Environment variables are set differently than in the commands in this README (which use the macOS
+   and Linux shell). `npm run dev:fake` works everywhere; for the others:
+
+   ```powershell
+   $env:LIDAR = "COM3"; npm run dev          # PowerShell
+   ```
+   ```bat
+   :: cmd
+   set LIDAR=off
+   npm run dev
+   ```
+6. SmartScreen warns about the unsigned installers (§5a, *First start*).
+
+**macOS setup**
+
+1. Node and `npm install`. The lidar's CP210x driver is built into macOS (`/dev/cu.usbserial-*`).
+2. **Hallway:** macOS asks once whether the browser or the app may use the camera (System Settings →
+   Privacy & Security → Camera to change it later; until it is allowed the panel says *camera access
+   denied*). Pick a camera with `?camera=<part of its name>` or `camera` in the app's settings.
+3. A hallway window across two displays needs *Displays have separate Spaces* off (§5a, docs/hallway.md).
+4. Gatekeeper blocks the unsigned app the first time (§5a, *First start*).
+
+**Not testable on macOS:** the Kinect bridge, the Windows installers, and the `COM` port detection run
+only on Windows. The page's Kinect provider has been tested against a stand-in bridge that speaks the
+same messages, not against a real Kinect (docs/hallway.md, *Not tested without the hardware*).
 
 ---
 
@@ -659,6 +733,9 @@ npm test             # all tests (node:test)
 | `test/zones.test.js` | With a *Product Hold* time a phone's product lets go after it and a new pick shows again; 0 keeps products; subcategories stay; a product has no energy wave |
 | `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, no material too close to another until its last 2 s, a material moving aside for the call to touch, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); the ESP32 lines (distance, button, boot log) and its driver (split lines, unplug); fake ray casting, scenes and visitor |
+| `test/hallway.test.js` | The hallway: walking makes wind and no material, standing still gathers one, someone who leaves fades out, the ambient visitor, its hand data (a material for standing, a wake for walking), `applyHallway()`, the sound's notes, and `pickSource()`: the Kinect on Windows, the webcam elsewhere, `?kinect=` overrides |
+| `test/launcher.test.js` | The launcher's hallway set-up: a Kinect room and a webcam room on one Windows PC, refusals with a reason (the Kinect off Windows, a camera or screen used twice), cleaning the settings |
+| `test/page.test.js` | `?points=` parsing shared by the three pages |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 
 **Measured** (MacBook, Apple silicon):
@@ -740,7 +817,7 @@ src/
     shaders/           WGSL: sim (shared physics), particles, reveal, words, composite,
                        density, folds, grade, glow, sprite, noise
   shared/            config, photo library, phone API address (wall, phone page, servers),
-                     watchdog.js (watchdog layer 1, every page)
+                     watchdog.js (watchdog layer 1, every page), page.js (?points=, F key)
   phone/             the phone page
   portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
   hallway/           the hallway screen (docs/hallway.md): people, tracking (Kinect/webcam/simulator), sound, WebGL2 field
@@ -772,7 +849,8 @@ docs/              screenshots, mounting diagram, hallway.md
 | A spot does not react | The background was learnt with a hand there. It heals by itself after 5 s of the spot being clear, or press **B**. |
 | Touches land beside the hand | The projector or lidar moved: press **C** and calibrate again, then check with **V**. |
 | Touches at the far bottom corners drop out | Rays are ~58 mm apart there. Lower `singleFrom` or raise `joinPerM` in `DEFAULTS` (`src/lidar/detect.js`) and watch the debug view. |
-| Black page, "no WebGPU" | Use a recent Chrome or Edge. |
+| Black page, "no WebGPU" | Use a recent Chrome or Edge. On Windows, update the GPU driver (WebGPU needs Direct3D 12). The hallway falls back to WebGL2 by itself; the wall and the portal need WebGPU. |
+| Windows: `'LIDAR' is not recognized` | cmd and PowerShell set variables differently (§3a, *Windows setup*). |
 | Page reloads by itself | Running `npm run dev` while files change. Use `npm start` at the event. |
 | `npm run qr-pdf` says to set the variables | `VITE_WALL_ROOM` is missing from `.env.local` (§8, *The printed QR code*). |
 | Phones open the printed QR code but the wall does not react | The wall runs with another room code: `.env.local` is missing on this computer, `VITE_WALL_ROOM` differs from the print, the wall was not restarted after the change, or the wall's URL has `?room=` (§8, *A printed QR code*). |
@@ -836,6 +914,7 @@ locked or closed on a product page stops pinging and loses its zone after 90 s (
 - [AGENTS.md](AGENTS.md): architecture rules and constraints for AI coding agents and developers.
 - [DESIGN.md](DESIGN.md): visual identity, colours, operator and public interface, interaction design.
 - [docs/hallway.md](docs/hallway.md): the hallway screen (Kinect v2), its bridge and desktop app.
+- [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md): the technical choices, their alternatives, limits and evidence (DEVINE OLRs).
 
 ## Credits
 

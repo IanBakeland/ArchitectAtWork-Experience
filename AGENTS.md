@@ -78,7 +78,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 | `src/hallway/`, `kinect-bridge/` | The hallway screen (`hallway.html`, [docs/hallway.md](docs/hallway.md)), a separate screen: people walking past (`tracking.js`: the Kinect v2 on Windows, the webcam + MediaPipe on macOS, the simulator) → `people.js` → `network.js` (its own hand data: a material where someone stands, a wake where someone walks) → `createEngine()`; `webgl.js` for GPUs without WebGPU; `sound.js`. `config.js` `applyHallway()` switches words and hidden names off for this page only. Only the hallway has a WebGL2 fallback (`webgl.js`); the wall and the portal stay WebGPU only. Nothing in `src/wall/` or `src/lidar/` imports it. |
 | `src/wall/overlay.js` | HTML on top: phone zone tags and the call to touch's instruction (not in TD). The QR code is not on the wall: `scripts/qr-pdf.js` prints it. |
 | `src/wall/compositor.js` | Render targets and the output chain; mirrors the TOP chain of `/project1/particle_field` |
-| `src/shared/` | Config (also imported by Node), library CSV, phone API address, `watchdog.js` (watchdog layer 1: `frameDrawn()` every frame, `ready()` when the page shows what it should, `recover(reason)`) |
+| `src/shared/` | Config (also imported by Node), library CSV, phone API address, `watchdog.js` (watchdog layer 1: `frameDrawn()` every frame, `ready()` when the page shows what it should, `recover(reason)`), `page.js` (`particleCount()` for `?points=`, `toggleFullscreen()`; all three pages) |
 | `electron/launcher.js`, `electron/launcher/` | The launcher app (README §5b, DESIGN.md §8a): shows the three experiences and starts each as a **child process** running the unchanged `main.js --app=…`; one experience at a time, but the hallway as one process per room (`hallways` in its settings, `launcher/hallways.js` checks them, `main.js --instance=N`); stop = `quit` on the child's stdin (forced after 6 s, `taskkill /t` on Windows); restarts after a crash (3 per minute), then an error. Its page: `launcher/index.html` + `launcher.js`, link `launcher/preload.cjs` (four requests, checked in the main process). `builder-launcher.cjs` builds it (`main: electron/launcher.js`). |
 | `electron/` | Desktop apps (README §5a): `main.js` serves `dist/` + the bridge on 127.0.0.1, watchdog layers 2-3 (heartbeat, crash events, hidden replacement window swapped in on `ready`), `settings.json` + logs in the user folder; `preload.cjs` the page's only link; `builder-portal.cjs` / `builder-hallway.cjs` the other apps' build configs. One main process, three apps (`touchwallApp` in package.json, `--app=` in development); the hallway's extras (Kinect bridge, GPU fallbacks, camera, autoplay) only run with `MODE === 'hallway'`. |
 | `worker/`, `wrangler.toml` | Cloudflare Worker for phones online (existing deployment) |
@@ -91,7 +91,7 @@ particle canvas). `main.js` passes it to `touch.setLidar()` while the stage is `
 npm install
 npm start              # installation: build + preview on :4173, real lidar
 npm run dev            # dev on :5173, real lidar
-npm run dev:fake       # dev with the simulated wall (no hardware)
+npm run dev:fake       # dev with the simulated wall (no hardware); `vite --mode fake`, so it runs in any shell
 LIDAR=off npm run dev  # no bridge; open /?input=mouse
 npm test               # node --test test/*.test.js
 npm run build
@@ -155,6 +155,28 @@ forms where a simulated person stands). If you could not do the browser or hardw
     a change in `main.js` is a change to the separate apps too: keep it behind `MODE` or the
     launcher's environment variable (`TOUCHWALL_LAUNCHER`), and check the separate apps still run.
 
+## 5a. Windows and macOS
+
+Both are first-class platforms (README §3a). Development happens mostly on macOS, so be deliberate
+about Windows:
+
+- **The platform is decided in three places, each for its own process; add no new OS checks elsewhere:**
+  `pickSource()` in `src/hallway/tracking.js` (page: Kinect on Windows, webcam elsewhere),
+  `findPort()` in `bridge/lidar.js` (Node: COM ports by vendor id on Windows, `/dev` names elsewhere),
+  and `process.platform` in `electron/` (the desktop app's own process).
+- **Windows-only:** `kinect-bridge/` (C#, Kinect for Windows SDK 2.0), `src/hallway/tracking/kinect.js`
+  (its WebSocket client), the app's `KinectBridge.exe` start and `taskkill`. **macOS-first (also runs
+  elsewhere):** `src/hallway/tracking/camera.js` + `detector.worker.js` + `public/hallway/mediapipe/`.
+  The page never loads the Kinect SDK; providers are dynamic imports, so neither side fetches the other's code.
+- **One message format:** the Kinect bridge, the webcam and the simulator all send the bridge's messages
+  (docs/hallway.md, *Bridge messages*). Change all three together, and nothing after `tracking.js`
+  may depend on which sensor runs.
+- **npm scripts must run on Windows too** (npm runs them with cmd.exe there): no `VAR=value cmd`, `rm -rf`
+  or `/dev` paths in `package.json`; use Node or Vite options. `&&` is fine.
+- **Paths in Node code** with `node:path` / `fileURLToPath`, never string-joined with `/`.
+- **What cannot be checked on a Mac** (the Kinect bridge, `COM` detection, the Windows installer):
+  say so in the commit and the report; docs/hallway.md keeps the list of what was not tested on hardware.
+
 ## 6. Changing calibration or detection logic
 
 - Tuning values live in `DEFAULTS` (`detect.js`) and `TRACKER_DEFAULTS` (`tracker.js`), each
@@ -212,6 +234,9 @@ forms where a simulated person stands). If you could not do the browser or hardw
 | Materials or words do nothing, web does | *Material Reveal* / *Innovation* off in the panel (the reveal's compute is skipped entirely). |
 | A touch on a colour gives a material of another colour | `matchPid()` compares `colors.csv` with `webColour()`, which mirrors `makeForm()`, `formPid()` and `photoCol()` of `particles.wgsl` on 64 px thumbnails: change those shader functions and the mirror together. `words.js` uses `webForm()` too (ambient words timed to the clouds). |
 | WGSL / colour / phone pitfalls | See the table in ThreeToTouchDesigner's AGENTS.md §10; all still apply. |
+
+Every technical choice worth defending (alternatives, why, limits, how it was checked) goes into
+[docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md), with only evidence that exists.
 
 Debug handles on `window.wall`: `stage`, `lidar` (`status`, `frame`, `touches`, `corners`),
 `stats`, `renderer`, `particles`, `reveal`, `zones`, `compositor` (its
