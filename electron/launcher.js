@@ -13,11 +13,12 @@
 // Packaged (electron/builder-launcher.cjs) this file is the app's main; in development:
 // `npm run app` (electron electron/launcher.js). Launcher settings: settings.json in its user folder.
 
-import { app, BrowserWindow, globalShortcut, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, screen, session, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkHallways, hallwayArgs, MAX_HALLWAYS } from './launcher/hallways.js';
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
 
@@ -85,7 +86,10 @@ function runLauncher() {
 		}
 	}
 
-	// ─── Settings: start = an experience to start by itself (a kiosk PC after a power cut) ───
+	// ─── Settings ───
+	// start     an experience to start by itself (a kiosk PC after a power cut)
+	// hallways  the hallway rooms on this PC (launcher/hallways.js), set up on the launcher's Hallway card;
+	//           absent: one hallway with its own settings.json, as the separate app
 	const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 	let settings = { start: '' };
 	try {
@@ -93,18 +97,28 @@ function runLauncher() {
 	} catch {
 		writeFileSync(SETTINGS_FILE, `${JSON.stringify(settings, null, '\t')}\n`);
 	}
+	if (settings.hallways) {
+		const checked = checkHallways(settings.hallways, process.platform);
+		if (checked.error) log('error', `settings.json hallways: ${checked.error} Using one hallway.`);
+		settings.hallways = checked.hallways ?? null;
+	}
 	const autostart = arg('start') ?? settings.start;
 
 	// ─── State, sent to the window on every change ───
-	// phase: idle · starting (process started, page not drawn yet) · running · stopping
+	// phase: idle · starting (processes started, not all drawn yet) · running · stopping
 	const state = { phase: 'idle', id: null, error: null, failed: null };
-	let child = null, win = null, quitting = false, crashes = [], stopTimer = null, tail = [];
+	// the running experience's processes: one, or one per hallway room. Each { proc, i, room, name, served, ready }
+	let group = [], win = null, quitting = false, crashes = [], tail = [], ending = null;
 
+	const rooms = () => settings.hallways ?? [null];
 	const view = () => ({
 		...state,
 		platform: process.platform,
 		shortcut: process.platform === 'darwin' ? '⌘ ⇧ L' : 'Ctrl + Shift + L',
-		experiences: Object.entries(EXPERIENCES).map(([id, e]) => ({ id, ...e })),
+		experiences: Object.entries(EXPERIENCES).map(([id, e]) => ({
+			id, ...e,
+			input: id === 'hallway' && rooms().length > 1 ? `${rooms().length} hallways` : e.input,
+		})),
 	});
 	function set(changes) {
 		Object.assign(state, changes);
@@ -112,31 +126,43 @@ function runLauncher() {
 	}
 
 	// ─── Start, watch, stop ───
-	function start(id, { restart = false } = {}) {
+	function start(id) {
 		if (!Object.hasOwn(EXPERIENCES, id)) return { ok: false, error: 'unknown experience' };
-		if (child) return { ok: false, error: `${EXPERIENCES[state.id].name} is still running` };
-		if (!restart) crashes = [];
-		// the experience's own settings (lidar=fake, kinect=sim…) can be given to the launcher too
-		const pass = process.argv.filter((a) => /^--(room|lidar|sensor|input|kinect|points|webgl|span|fullscreen)=/.test(a));
-		const args = app.isPackaged ? [`--app=${id}`, ...pass] : [LAUNCHER, `--app=${id}`, ...pass];
-		log('info', `starting ${id}${restart ? ` (restart ${crashes.length})` : ''}`);
+		if (group.length) return { ok: false, error: `${EXPERIENCES[state.id].name} is still running` };
+		crashes = [];
 		tail = [];
-		let served = false;
-		const proc = spawn(process.execPath, args, {
+		set({ phase: 'starting', id, error: null });
+		const list = id === 'hallway' ? rooms() : [null];
+		list.forEach((room, i) => launch(id, i, room, list.length));
+		globalShortcut.register(SHORTCUT, stop);
+		return { ok: true };
+	}
+
+	function launch(id, i, room, count) {
+		const name = count > 1 ? `${EXPERIENCES[id].name} ${i + 1}` : EXPERIENCES[id].name;
+		// the experience's own settings (lidar=fake, kinect=sim…) can be given to the launcher too: they
+		// come first, and main.js takes the first of each
+		const pass = process.argv.filter((a) => /^--(room|lidar|sensor|input|kinect|points|webgl|span|fullscreen)=/.test(a));
+		const args = [`--app=${id}`, ...(i > 0 ? [`--instance=${i + 1}`] : []), ...pass, ...(room ? hallwayArgs(room) : [])];
+		log('info', `starting ${name}: ${args.join(' ')}`);
+		const proc = spawn(process.execPath, app.isPackaged ? args : [LAUNCHER, ...args], {
 			env: { ...process.env, TOUCHWALL_LAUNCHER: '1' },
 			stdio: ['pipe', 'pipe', 'pipe'],
 			windowsHide: false,
 		});
-		child = proc;
-		set({ phase: 'starting', id, error: null });
+		const c = { proc, i, room, name, served: false, ready: false };
+		group.push(c);
 		const read = (data) => {
 			for (const line of String(data).split(/\r?\n/).filter(Boolean)) {
-				tail = [...tail.slice(-30), line];
-				if (line.includes('] serving ')) served = true;
-				// main.js logs this once the page has drawn (watchdog ready): the launcher can step aside
-				if (line.includes('] page ready') && proc === child && state.phase === 'starting') {
-					set({ phase: 'running' });
-					win?.hide();
+				tail = [...tail.slice(-30), `${count > 1 ? `[${name}] ` : ''}${line}`];
+				if (line.includes('] serving ')) c.served = true;
+				// main.js logs this once the page has drawn (watchdog ready); when all have, the launcher steps aside
+				if (line.includes('] page ready')) {
+					c.ready = true;
+					if (state.phase === 'starting' && group.every((x) => x.ready)) {
+						set({ phase: 'running' });
+						win?.hide();
+					}
 				}
 			}
 		};
@@ -144,47 +170,64 @@ function runLauncher() {
 		proc.stderr.on('data', read);
 		proc.stdin.on('error', () => {}); // the child already gone: nothing to tell it
 		proc.on('error', (err) => {
-			log('error', `${id} could not start: ${err.message}`);
-			if (proc === child) {
-				child = null;
-				back(`${EXPERIENCES[id].name} could not start: ${err.message}`, id);
-			}
+			log('error', `${name} could not start: ${err.message}`);
+			exited(c, `could not start: ${err.message}`);
 		});
-		proc.on('exit', (code, signal) => {
-			if (proc !== child) return;
-			child = null;
-			clearTimeout(stopTimer);
-			globalShortcut.unregister(SHORTCUT);
-			const stopping = state.phase === 'stopping';
-			log(stopping || code === 0 ? 'info' : 'error', `${id} exited (${signal ?? `code ${code}`})`);
-			if (quitting) return;
-			if (stopping || (code === 0 && served)) return back(null); // asked to stop, or closed (⌘Q, Alt+F4)
-			if (code === 0) {
-				// main.js quits at once when its single-instance lock is taken
-				return back(`${EXPERIENCES[id].app} is already running on this computer (the separate app, or a second `
-					+ 'launcher). Close it first: both would want the same screen and sensor.', id);
-			}
-			const now = Date.now();
-			crashes = [...crashes.filter((t) => now - t < RESTARTS.windowMs), now];
-			if (crashes.length <= RESTARTS.max) {
-				log('warn', `${id} crashed, restarting (${crashes.length}/${RESTARTS.max})`);
-				return setTimeout(() => !quitting && !child && start(id, { restart: true }), 1000);
-			}
-			back(`${EXPERIENCES[id].name} stopped unexpectedly ${crashes.length} times within a minute. Last output:\n${tail.slice(-8).join('\n')}`, id);
-		});
-		globalShortcut.register(SHORTCUT, stop);
-		return { ok: true };
+		proc.on('exit', (code, signal) => exited(c, null, code, signal));
 	}
 
+	function exited(c, failure, code = null, signal = null) {
+		if (!group.includes(c)) return;
+		group = group.filter((x) => x !== c);
+		const id = state.id;
+		const stopping = state.phase === 'stopping';
+		log(stopping || code === 0 ? 'info' : 'error', `${c.name} exited (${failure ?? signal ?? `code ${code}`})`);
+		if (quitting || stopping) return group.length ? null : finish();
+		if (failure) return stopAll(`${c.name} ${failure}`);
+		// closed on purpose (⌘Q, Alt+F4): the experience ends, all of its rooms
+		if (code === 0 && c.served) return stopAll(null);
+		// main.js quits at once when its single-instance lock is taken
+		if (code === 0) {
+			return stopAll(`${c.name} is already running on this computer (the separate app, or a second launcher). `
+				+ 'Close it first: both would want the same screen and sensor.');
+		}
+		const now = Date.now();
+		crashes = [...crashes.filter((t) => now - t < RESTARTS.windowMs), now];
+		if (crashes.length > RESTARTS.max) {
+			return stopAll(`${c.name} stopped unexpectedly ${crashes.length} times within a minute. Last output:\n`
+				+ tail.slice(-8).join('\n'));
+		}
+		log('warn', `${c.name} crashed, restarting (${crashes.length}/${RESTARTS.max})`);
+		setTimeout(() => {
+			if (!quitting && state.id === id && state.phase !== 'stopping') launch(id, c.i, c.room, rooms().length);
+		}, 1000);
+	}
+
+	// every process of the experience gets "quit"; error = why, shown when the last one is gone
+	function stopAll(error) {
+		ending = { error, failed: error ? state.id : null };
+		if (state.phase !== 'stopping') {
+			log('info', `stopping ${state.id}`);
+			set({ phase: 'stopping' });
+		}
+		for (const c of group) {
+			c.proc.stdin.write('quit\n');
+			// still there after STOP_MS (a frozen main process): end it and everything it started
+			setTimeout(() => kill(c.proc), STOP_MS);
+		}
+		if (!group.length) finish();
+	}
 	function stop() {
-		if (!child || state.phase === 'stopping') return { ok: !!child };
-		const proc = child;
-		log('info', `stopping ${state.id}`);
-		set({ phase: 'stopping' });
-		proc.stdin.write('quit\n');
-		// still there after STOP_MS (a frozen main process): end it and everything it started
-		stopTimer = setTimeout(() => kill(proc), STOP_MS);
+		if (!group.length || state.phase === 'stopping') return { ok: group.length > 0 };
+		stopAll(null);
 		return { ok: true };
+	}
+	function finish() {
+		globalShortcut.unregister(SHORTCUT);
+		if (quitting) return app.quit();
+		const { error, failed } = ending ?? { error: null, failed: null };
+		ending = null;
+		back(error, failed);
 	}
 
 	// the process and its children (KinectBridge.exe on Windows), by force
@@ -238,7 +281,7 @@ function runLauncher() {
 		return win;
 	}
 
-	// ─── IPC: four requests, only from the launcher's own page, every argument checked ───
+	// ─── IPC: six requests, only from the launcher's own page, every argument checked ───
 	const fromLauncher = (e) => win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame;
 	ipcMain.handle('launcher:state', (e) => (fromLauncher(e) ? view() : null));
 	ipcMain.handle('launcher:start', (e, id) => (fromLauncher(e) && typeof id === 'string' ? start(id) : { ok: false }));
@@ -247,6 +290,24 @@ function runLauncher() {
 	ipcMain.handle('launcher:folder', async (e, id) => {
 		if (!fromLauncher(e) || typeof id !== 'string' || !Object.hasOwn(EXPERIENCES, id)) return { ok: false };
 		return { ok: !(await shell.openPath(join(app.getPath('appData'), EXPERIENCES[id].app))) };
+	});
+	// the hallway rooms: what is saved, and the screens to choose from (the page lists cameras and outputs)
+	ipcMain.handle('launcher:hallways', (e) => {
+		if (!fromLauncher(e)) return null;
+		const main = screen.getPrimaryDisplay().id;
+		const displays = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
+			.map((d, i) => ({ index: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, main: d.id === main }));
+		return { hallways: settings.hallways, displays, max: MAX_HALLWAYS };
+	});
+	ipcMain.handle('launcher:saveHallways', (e, list) => {
+		if (!fromLauncher(e)) return { ok: false };
+		const checked = checkHallways(list, process.platform);
+		if (checked.error) return { ok: false, error: checked.error };
+		settings.hallways = checked.hallways;
+		writeFileSync(SETTINGS_FILE, `${JSON.stringify(settings, null, '\t')}\n`);
+		log('info', `hallways saved: ${JSON.stringify(settings.hallways)}`);
+		set({});
+		return { ok: true };
 	});
 
 	if (!app.requestSingleInstanceLock()) {
@@ -260,8 +321,10 @@ function runLauncher() {
 		}
 	});
 	app.whenReady().then(() => {
-		// the launcher page asks for nothing: no camera, microphone, notifications…
+		// the launcher page asks for nothing: no camera, microphone, notifications… It may *check* media, so it
+		// sees the names of the cameras and sound outputs for the hallway set-up; nothing is opened by that.
 		session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false));
+		session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
 		if (!app.isPackaged) app.dock?.setIcon(join(UI, 'icon.png')); // packaged: the bundle's icon.icns
 		log('info', `Architect@Work Experience ${app.getVersion()} started`);
 		createWindow();
@@ -273,10 +336,9 @@ function runLauncher() {
 	// quit only once the experience has ended (by force after STOP_MS): never leave one holding a sensor
 	app.on('before-quit', (e) => {
 		quitting = true;
-		if (!child) return;
+		if (!group.length) return;
 		e.preventDefault();
-		child.once('exit', () => app.quit());
-		stop();
+		if (state.phase !== 'stopping') stopAll(null); // finish() quits once the last one is gone
 	});
 	app.on('will-quit', () => globalShortcut.unregisterAll());
 	app.on('window-all-closed', () => app.quit());

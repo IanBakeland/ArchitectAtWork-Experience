@@ -15,6 +15,19 @@
 	<main>
 		<h1>Choose an experience</h1>
 		<ol id="experiences" class="experiences"></ol>
+		<section id="setup" class="setup" hidden aria-labelledby="setup-title">
+			<h2 id="setup-title">Hallway set-up</h2>
+			<p class="setup-help">One hallway per screen, each with its own people input and sound. They start
+				together. One Kinect per computer; a webcam per further hallway.</p>
+			<div class="setup-head" aria-hidden="true"><span></span><span>Input</span><span>Screen</span><span>Sound</span><span></span></div>
+			<ol id="setup-rows" class="setup-rows"></ol>
+			<p id="setup-error" class="setup-error" role="alert" hidden></p>
+			<div class="setup-actions">
+				<button id="setup-add" type="button" class="quiet">Add hallway</button>
+				<button id="setup-save" type="button">Save</button>
+				<button id="setup-close" type="button" class="quiet">Cancel</button>
+			</div>
+		</section>
 		<section id="status" class="status" hidden aria-live="polite">
 			<p id="status-text"></p>
 			<button id="stop" type="button">Stop</button>
@@ -37,7 +50,16 @@
 			<div class="meta"><span class="number"></span><span class="input"></span></div>
 			<h2></h2>
 			<p></p>
-			<button type="button" class="start">Start</button>
+			<div class="actions"><button type="button" class="start">Start</button></div>
+		</li>
+	</template>
+	<template id="room">
+		<li class="room">
+			<span class="room-name"></span>
+			<select class="room-input" aria-label="Input"></select>
+			<select class="room-display" aria-label="Screen"></select>
+			<select class="room-audio" aria-label="Sound"></select>
+			<button type="button" class="quiet room-remove">Remove</button>
 		</li>
 	</template>
 	<script src="launcher.js"></script>

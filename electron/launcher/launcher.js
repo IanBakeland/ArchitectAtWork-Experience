@@ -14,10 +14,14 @@ function draw(state) {
 		const card = document.querySelector(`[data-id="${e.id}"]`);
 		const button = card.querySelector('.start');
 		card.classList.toggle('current', e.id === state.id);
+		card.querySelector('.input').textContent = e.input;
 		button.disabled = busy;
+		const set = card.querySelector('.set-up');
+		if (set) set.disabled = busy;
 		button.textContent = e.id === state.id && state.phase === 'starting' ? 'Starting…' : 'Start';
 	}
 
+	if (busy) $('setup').hidden = true;
 	$('status').hidden = !busy;
 	if (busy) $('status-text').textContent = `${running.name} ${PHASE[state.phase]} ${state.shortcut} returns here.`;
 	$('stop').disabled = state.phase === 'stopping';
@@ -41,6 +45,15 @@ function build(state) {
 		card.querySelector('p').textContent = e.text;
 		card.querySelector('.start').setAttribute('aria-label', `Start ${e.name}`);
 		card.querySelector('.start').addEventListener('click', () => start(e.id));
+		if (e.id === 'hallway') {
+			const set = document.createElement('button');
+			set.type = 'button';
+			set.className = 'quiet set-up';
+			set.textContent = 'Set up';
+			set.setAttribute('aria-label', 'Set up the hallways: input, screen and sound');
+			set.addEventListener('click', openSetup);
+			card.querySelector('.actions').append(set);
+		}
 		list.append(card);
 	});
 	$('hint').textContent = `1 · 2 · 3 start · ${state.shortcut} returns here from an experience`;
@@ -54,8 +67,91 @@ async function start(id) {
 $('stop').addEventListener('click', () => window.launcher.stop());
 $('error-folder').addEventListener('click', () => current?.failed && window.launcher.folder(current.failed));
 addEventListener('keydown', (e) => {
+	if (!$('setup').hidden || e.target.closest?.('select')) return; // the keys belong to the set-up then
 	const chosen = current?.experiences[Number(e.key) - 1];
 	if (chosen && current.phase === 'idle' && !e.repeat) start(chosen.id);
+});
+
+// ─── Hallway set-up: per hallway its input (Kinect, a webcam, simulator), screen and sound output ───
+// The cameras and outputs are listed here by name (the launcher lets this page see the names, nothing is
+// opened); the launcher checks and saves the choice (launcher/hallways.js) and starts them together.
+let setup = null;
+
+async function openSetup() {
+	const [saved, devices] = await Promise.all([window.launcher.hallways(), navigator.mediaDevices.enumerateDevices()]);
+	const named = (kind) => devices.filter((d) => d.kind === kind && d.label && !['default', 'communications'].includes(d.deviceId));
+	setup = {
+		...saved,
+		windows: current.platform === 'win32',
+		cameras: [...new Set(named('videoinput').map((d) => d.label))],
+		outputs: [...new Set(named('audiooutput').map((d) => d.label))],
+	};
+	const main = saved.displays.find((d) => d.main)?.index ?? 1;
+	const first = setup.windows ? { kinect: '' } : { kinect: 'camera', camera: setup.cameras[0] ?? '' };
+	drawRooms(saved.hallways ?? [{ camera: '', ...first, display: main, audio: '' }]);
+	$('setup-error').hidden = true;
+	$('setup').hidden = false;
+	$('setup').scrollIntoView({ block: 'nearest' });
+}
+
+// <select> options; a saved choice that is not there now (unplugged) stays, marked as such
+function fill(select, options, value) {
+	if (!options.some((o) => o.value === value)) options.push({ value, text: `${value} (not connected)` });
+	select.replaceChildren(...options.map((o) => new Option(o.text, o.value, false, o.value === value)));
+}
+
+function drawRooms(rooms) {
+	$('setup-rows').replaceChildren(...rooms.map((h, i) => {
+		const row = $('room').content.firstElementChild.cloneNode(true);
+		row.querySelector('.room-name').textContent = `Hallway ${i + 1}`;
+		const inputs = [
+			...(setup.windows ? [{ value: 'kinect', text: 'Kinect (this computer)' }] : []),
+			...setup.cameras.map((c) => ({ value: `camera:${c}`, text: `Webcam: ${c}` })),
+			{ value: 'sim', text: 'Simulator (no camera)' },
+			{ value: 'off', text: 'None (ambient only)' },
+		];
+		const input = h.kinect === '' ? 'kinect' : h.kinect === 'camera' ? `camera:${h.camera}` : h.kinect;
+		fill(row.querySelector('.room-input'), inputs, input);
+		const screens = setup.displays.map((d) => ({
+			value: String(d.index),
+			text: `Screen ${d.index} · ${d.width} × ${d.height}${d.main ? ' (main)' : ''}${d.label ? ` · ${d.label}` : ''}`,
+		}));
+		fill(row.querySelector('.room-display'), screens, String(h.display || setup.displays.find((d) => d.main)?.index || 1));
+		fill(row.querySelector('.room-audio'), [{ value: '', text: 'Default output' },
+			...setup.outputs.map((o) => ({ value: o, text: o }))], h.audio);
+		const remove = row.querySelector('.room-remove');
+		remove.hidden = rooms.length === 1;
+		remove.addEventListener('click', () => drawRooms(readRooms().filter((_, j) => j !== i)));
+		return row;
+	}));
+	$('setup-add').hidden = rooms.length >= setup.max;
+}
+
+function readRooms() {
+	return [...$('setup-rows').children].map((row) => {
+		const input = row.querySelector('.room-input').value;
+		return {
+			kinect: input === 'kinect' ? '' : input.startsWith('camera:') ? 'camera' : input,
+			camera: input.startsWith('camera:') ? input.slice(7) : '',
+			display: Number(row.querySelector('.room-display').value),
+			audio: row.querySelector('.room-audio').value,
+		};
+	});
+}
+
+$('setup-add').addEventListener('click', () => {
+	const rooms = readRooms();
+	const used = new Set(rooms.map((r) => r.display));
+	const free = setup.displays.find((d) => !used.has(d.index))?.index ?? 1;
+	const camera = setup.cameras.find((c) => !rooms.some((r) => r.camera === c)) ?? '';
+	drawRooms([...rooms, { kinect: camera ? 'camera' : 'sim', camera, display: free, audio: '' }]);
+});
+$('setup-close').addEventListener('click', () => { $('setup').hidden = true; });
+$('setup-save').addEventListener('click', async () => {
+	const result = await window.launcher.saveHallways(readRooms());
+	$('setup-error').hidden = result.ok;
+	$('setup-error').textContent = result.error ?? '';
+	if (result.ok) $('setup').hidden = true;
 });
 
 window.launcher.state().then((state) => {
