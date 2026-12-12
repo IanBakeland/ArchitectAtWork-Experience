@@ -13,7 +13,7 @@
 //   (unset)               auto-detected (a USB serial port that is not the lidar's chip)
 //   /dev/cu.usbserial-…   on this serial port (needed for an ESP32 board with a CP210x chip)
 //   off                   no distance sensor
-// With LIDAR=fake the sensor is fake too.
+// With LIDAR=fake the sensor is fake too. `vite --mode fake` (npm run dev:fake) is the same as LIDAR=fake.
 
 import { createBridge } from '../bridge/server.js';
 

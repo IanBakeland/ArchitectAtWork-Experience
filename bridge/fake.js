@@ -2,7 +2,7 @@
 // A 7 m wide wall, the lidar at the top centre, the floor 3 m below it. The "projected
 // image" the fake visitors aim at is 6 x 2.5 m (x -3000..3000, y 400..2900): the same
 // shape as the particle wall, so calibrating on the fake corners gives a realistic zone.
-// Used by `LIDAR=fake` (npm run dev:fake) and replayed by test/pipeline.test.js.
+// Used by `LIDAR=fake` / `vite --mode fake` (npm run dev:fake) and replayed by test/pipeline.test.js.
 
 const RAYS = 500;  // the C1 gives ~500 points per revolution: one every 0.72 deg
 export const HAND = 50; // mm, radius of a flat hand in the scan plane

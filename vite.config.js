@@ -1,10 +1,12 @@
 import { lidarBridge } from './server/lidarBridge.js';
 import { phoneServer } from './server/phoneServer.js';
 
-export default {
+// `vite --mode fake` (npm run dev:fake) = LIDAR=fake, written so it also runs in cmd and PowerShell on
+// Windows, which do not understand the POSIX `LIDAR=fake vite`. Any other mode reads LIDAR as before.
+export default ({ mode }) => ({
 	// Relative asset paths, so the build also works from a sub folder or a file server.
 	base: './',
-	plugins: [phoneServer(), lidarBridge(), pageLinks()],
+	plugins: [phoneServer(), lidarBridge(mode === 'fake' ? 'fake' : undefined), pageLinks()],
 	// host: true listens on every network card, not only localhost: phones on the same
 	// Wi-Fi must reach the server. Only run this on a network you trust (see README).
 	// The LiDAR bridge's routes (/lidar/*) are part of this server, so they are reachable
@@ -19,7 +21,7 @@ export default {
 			input: { wall: 'index.html', phone: 'phone.html', portal: 'portal.html', hallway: 'hallway.html' },
 		},
 	},
-};
+});
 
 // After Vite's own address lines: a link per page, so npm start shows where the touch wall, the
 // LED portal and the hallway are. Local addresses only: WebGPU needs localhost (or HTTPS), so the portal does not

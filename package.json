@@ -9,7 +9,7 @@
   "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
-    "dev:fake": "LIDAR=fake vite",
+    "dev:fake": "vite --mode fake",
     "build": "vite build",
     "start": "vite build && vite preview",
     "preview": "vite preview",
