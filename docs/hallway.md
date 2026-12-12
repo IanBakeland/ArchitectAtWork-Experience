@@ -74,7 +74,32 @@ the panel and the simulator (localStorage `touchwall_hallway_state`, saved every
 | `points` | particles, 0 = 400 000 |
 | `webgl` | `true` = the WebGL2 field |
 | `span` | `true` = one borderless window across every display instead of full screen: two TVs side by side as one wall (below) |
+| `camera` | the webcam, part of its name (`"Logitech"`); `""` the system's default |
+| `display` | the screen, `1`, `2`… from left to right; `0` the main display. A TV that is off: the main display until it is back |
+| `audio` | the sound output, part of its name (the HDMI of this hallway's TV); `""` the default |
 | `fullscreen` | start full screen |
+
+**Several hallways on one PC** (a TV per room). In the launcher, **Set up** on the Hallway card: one row
+per hallway (up to 4) with its people input, screen and sound output; **Start** then starts them all,
+each as its own process (`--instance=2…`, user folder `TouchWall Hallway 2/` with its own settings, logs
+and watchdog), so one that crashes is restarted alone and the others keep running. Closing one, or
+**⌘/Ctrl + Shift + L**, ends them all. The launcher saves the rooms in its `settings.json` (`hallways`)
+and passes them to each hallway as `--kinect= --camera= --display= --audio=`, over its own settings file.
+
+- **One Kinect per PC:** Microsoft's Kinect for Windows SDK 2.0 drives one Kinect v2 per computer, so
+  one hallway can use the Kinect and the others a webcam each (or a Kinect on a second PC over the
+  network: `kinect` = `ws://<ip>:8181` in that hallway's own settings file; not in the launcher's set-up).
+  The set-up refuses a second Kinect, a webcam used twice and two hallways on one screen.
+- Cameras and outputs are chosen by name; two identical webcams have the same name, so give them
+  different models (or ports that show different names).
+- Each hallway draws its own particle wall: two on one GPU share it. If one runs slow, set `points`
+  (e.g. 250000) in that hallway's settings file.
+- On Windows the Kinect's colour camera may also be listed as a webcam: don't choose it for a second
+  hallway while the first uses the Kinect.
+
+Tested on one Mac with two simulated hallways (both run, own processes and ports, a crash restarts only
+that one, closing one ends both; the sound goes to the chosen output). Not tested with two TVs, a Kinect
+and a webcam together on Windows.
 
 **Two TVs side by side as one wall.** Full screen covers one display. Either let the graphics card
 join the TVs into one large display (NVIDIA Mosaic, AMD Eyefinity: Windows then sees one 3840 × 1080

@@ -218,6 +218,12 @@ identity at its plainest (brand book 2024) and nothing of the particle look.
   *Starting…*. Below the columns a status line (*Hallway is starting… ⌘ ⇧ L returns here.* + **Stop**)
   under a blue hairline, or an error under a red one: what happened, the experience's last log lines and
   **Open its settings and logs**.
+- **Hallway set-up:** a quiet secondary button **Set up** beside the Hallway's **Start** opens a section
+  below the columns, under a blue hairline like the status line: a short explanation, then one row per
+  hallway (bold name, then three selects: input, screen, sound, and **Remove**), **Add hallway**, **Save**,
+  **Cancel**. Selects as the buttons: black, 1 px `#2A2A2A` border, square. A refused set-up (a second
+  Kinect, a webcam or screen used twice) says why in red under the rows. With more than one hallway the
+  card's input label reads *2 hallways*.
 - **Interaction:** click or **1 · 2 · 3** starts; the launcher hides once the experience has drawn its
   first frame and comes back when it ends (closed, **⌘/Ctrl + Shift + L**, or failed). One experience at
   a time: the other buttons are disabled meanwhile. **F11** full screen. No animation or transitions:

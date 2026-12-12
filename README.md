@@ -413,6 +413,10 @@ the same user folders), as a separate process of the launcher. So:
 - **Crashes.** An experience that stops unexpectedly is started again, up to 3 times within a minute;
   then the launcher shows the error, the last lines of its log and a button to its settings and logs.
   Page freezes and GPU resets are handled inside the experience by its own watchdog (§5a).
+- **Several hallways** on one PC, a TV per room: **Set up** on the Hallway card chooses per hallway
+  its people input (one Kinect per computer, a webcam for each further one), its screen and its sound
+  output; they start, stop and recover together but each in its own process
+  ([docs/hallway.md](docs/hallway.md), *Several hallways on one PC*).
 - **Unattended start.** `settings.json` in the launcher's user folder (`Architect@Work Experience/`):
   `{"start": "wall"}` starts that experience by itself after a reboot; `""` (default) waits for a choice.
   The launcher's own log is `logs/launcher.log` there.
