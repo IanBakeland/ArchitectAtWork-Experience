@@ -353,8 +353,20 @@ wall's calibration is saved in the same folder (`calibration.json`).
 **First start: the apps are not code signed** (signing needs a paid Apple Developer or Windows
 certificate). On a **Mac**, open the dmg, drag the app to Applications, then right-click the app,
 choose **Open** and confirm (or System Settings → Privacy & Security → **Open Anyway**). On
-**Windows**, SmartScreen shows *Windows protected your PC*: click **More info** → **Run anyway**.
-Both only ask once.
+**Windows**, SmartScreen shows *Windows protected your PC*: click **More info** → **Run anyway**
+(the browser may first say the file *is not commonly downloaded*: keep it). Both ask once per
+installed version: a new version is a new, unknown file again. Once installed, the app starts
+without warnings.
+
+Windows only warns about files that came from the internet (a browser download). On your own
+installation PCs you can skip the warning for free:
+
+- **Copy the installer with a USB stick** (downloaded on another computer): the copy has no
+  internet mark, so SmartScreen does not check it.
+- Or **unblock it first**: right-click the downloaded `.exe` → **Properties** → tick **Unblock** → OK.
+
+To get rid of the warnings for everyone (clients, colleagues installing it themselves) the
+installers must be signed, which costs money: see §5b, *Signing and notarisation*.
 
 **Building them yourself:**
 
@@ -427,9 +439,17 @@ release would need, none of which is in this repository:
   camera (`com.apple.security.device.camera`) and Electron's JIT (`com.apple.security.cs.allow-jit`);
   then notarisation with an app-specific
   password or API key (`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) and `mac.notarize`.
-- **Windows:** an Authenticode code signing certificate (OV, or EV to avoid SmartScreen warnings at
-  once) via `CSC_LINK` / `WIN_CSC_LINK`, or a cloud signing service; `KinectBridge.exe` should be signed
-  with it too.
+- **Windows:** a code signing identity, one of:
+  - **Microsoft Azure Trusted Signing**: Microsoft's cloud signing service, the cheapest route (about
+    $10 a month); electron-builder supports it (`win.azureSignOptions`, with the Azure credentials as
+    secrets in the workflow). It has eligibility requirements for the company or person: check them first.
+  - **An Authenticode certificate** (OV or EV, a few hundred euros a year; the key on a hardware token
+    or in a cloud HSM) via `CSC_LINK` / `WIN_CSC_LINK` or the vendor's signing tool.
+
+  `KinectBridge.exe` should be signed too. A signature does not stop SmartScreen at once: a new
+  publisher or file still needs some reputation (installs without problems) before the warning goes;
+  as far as known, EV certificates no longer skip that either. The Microsoft Store (MSIX) avoids
+  SmartScreen entirely, at the cost of a different package and a Store review.
 
 The release workflow (`.github/workflows/release.yml`) builds only the launcher, for macOS and Windows:
 it contains all three experiences. The separate apps of §5a are no longer released (v1.0.x had them);
