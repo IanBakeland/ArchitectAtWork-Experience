@@ -424,7 +424,7 @@ Every start, restart and its reason is written to `logs/watchdog.log` in the app
 | `left`, `right` | `0` | portal only: the left and the right LED screen, `1`, `2`… from left to right; `0` = the window's two halves |
 | `input` | `"camera"` | portal only: `"camera"` (a webcam + MediaPipe), `"sim"` or `"off"` |
 | `camera` | `""` | portal (and hallway): the webcam, part of its name; `""` the default camera |
-| `direction` | `"up"` | portal only: which way people walking from the entrance to the exit move in the camera image: `"up"`, `"down"`, `"left"`, `"right"` |
+| `direction` | `"right"` | portal only, where the camera hangs, as the way people walking from the entrance to the exit move in its (mirrored) image: `"right"` on the left LED screen, `"left"` on the right one, `"up"` above the entrance, `"down"` above the exit |
 | `fullscreen` | `true` | start full screen |
 
 Each can also be given as an argument, e.g. `TouchWall.exe --lidar=fake --fullscreen=false`. The
@@ -701,20 +701,22 @@ The portal page has two modes, one particle system:
   The desktop app spans one borderless window over the two screens chosen in the set-up and tells the
   page where they are (`?screens=`); a missing screen: the main display, split in two (logged). The
   image keeps the screens' shape (the wall is 6 m wide, its height follows), as the touch wall's.
-- **People walking through.** A webcam hangs high at one end of the portal, looking down into it
-  at an angle. MediaPipe's person detector (the hallway's webcam provider, §3a; never a Kinect) finds
+- **People walking through.** A webcam hangs in the middle of one LED screen, high, looking across the
+  tunnel and 45° down, so people walk through its image from side to side. A wide-angle webcam (90° or
+  more) sees the whole 3 m of the tunnel from there; a narrower one misses the ends near its own wall.
+  It can also hang above the entrance or the exit, looking in. MediaPipe's person detector (the hallway's webcam provider, §3a; never a Kinect) finds
   everyone in it; only their position along the tunnel counts (`src/portal/walkers.js`). Each person
   becomes a wake on both LED walls at the same place in the tunnel, moving with them: the particles
   fly along toward wherever they walk. Standing still leaves no wake; nobody forms a material by
   walking (materials come from phones). Up to four people at once.
 - **Set-up** (launcher, Portal card, **Set up**): the left and the right LED screen, the camera (or
-  the simulator, or none), and the walking direction in the camera image: *away from the camera* when
-  it hangs above the entrance, *toward the camera* above the exit, *left to right* or *right to left*
-  when it looks across. Check on site with **D**: the camera image with a dot on every person, a ring
-  on both screens where their wake is and an arrow that must point toward the exit. Wrong way: choose
-  the opposite direction. Shift+K toggles the simulator.
-- **Limits:** the camera position along the tunnel is read linearly from the image, so with a steep
-  angle the far end reads a little slow; two LED screens of different sizes are each stretched to
+  the simulator, or none), and where it hangs: on the left or the right LED screen (as seen walking in),
+  above the entrance or above the exit. Check on site with **D**: the camera image with a dot on every
+  person, a ring on both screens where their wake is and an arrow that must point toward the exit. Wrong
+  way (a webcam that mirrors its own image): choose the other LED screen. Shift+K toggles the simulator.
+- **Limits:** the position along the tunnel is read linearly from the image: someone near the far wall
+  appears closer to the middle of the image than someone near the camera, so their wake moves a little
+  less; two LED screens of different sizes are each stretched to
   their half; a person hidden behind another for more than half a second loses their wake for that moment.
 
 ```bash

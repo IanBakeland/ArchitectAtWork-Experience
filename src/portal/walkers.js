@@ -18,8 +18,9 @@ export const DIRECTIONS = ['right', 'down', 'left', 'up']; // entrance → exit 
 
 // Where along the tunnel a point of the camera image is: 0 = the entrance, 1 = the exit.
 // direction = which way someone walking from the entrance to the exit moves in the camera image.
-// ponytail: linear in the image; an angled camera sees the far end smaller (perspective), so speeds there
-// read lower. A two-point calibration (image position of the entrance and of the exit) is the upgrade.
+// ponytail: linear in the image; perspective makes what is far from the camera smaller (across the tunnel:
+// the far wall, from an end: the far end), so speeds there read lower. A calibration (image positions of the
+// entrance and the exit) is the upgrade.
 export function alongTunnel([u, v], direction) {
 	if (direction === 'down') return v;
 	if (direction === 'left') return 1 - u;

@@ -96,12 +96,13 @@ function log(level, msg, meta) {
 // input       portal only, led: "camera" (a webcam + MediaPipe, never a Kinect), "sim" or "off"
 // camera      portal only, led: the webcam, part of its name ("" the system's default)
 // direction   portal only, led: which way someone walking from the entrance to the exit moves in the
-//             camera image: "up" (camera above the entrance, looking in), "down", "left" or "right"
+//             camera image: "right" (camera on the left LED screen, looking across), "left" (on the right one),
+//             "up" (above the entrance, looking in) or "down" (above the exit)
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
 	wall: { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true },
-	portal: { room: '', mode: 'led', left: 0, right: 0, input: 'camera', camera: '', direction: 'up', fullscreen: true },
+	portal: { room: '', mode: 'led', left: 0, right: 0, input: 'camera', camera: '', direction: 'right', fullscreen: true },
 	hallway: { kinect: '', camera: '', display: 0, audio: '', points: 0, webgl: false, span: false, fullscreen: true },
 }[MODE];
 function readSettings() {
@@ -129,7 +130,7 @@ function readSettings() {
 		s.right = Math.max(0, Math.floor(Number(s.right)) || 0);
 		s.input = ['camera', 'sim', 'off'].includes(s.input) ? s.input : 'camera';
 		s.camera = String(s.camera ?? '');
-		s.direction = ['up', 'down', 'left', 'right'].includes(s.direction) ? s.direction : 'up';
+		s.direction = ['up', 'down', 'left', 'right'].includes(s.direction) ? s.direction : 'right';
 	}
 	return s;
 }

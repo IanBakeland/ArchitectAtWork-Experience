@@ -254,7 +254,7 @@ identity at its plainest (brand book 2024) and nothing of the particle look.
   card's input label reads *2 hallways*.
 - **Portal set-up:** the same quiet **Set up** on the Portal card opens the same kind of section: a short
   explanation, four labelled selects in two columns (left LED screen, right LED screen, camera, walking
-  direction in the camera image), then **Save**, **Demo** (quiet: the 3D model for the jury, started at
+  where the camera hangs: on the left or right LED screen, above the entrance or the exit), then **Save**, **Demo** (quiet: the 3D model for the jury, started at
   once) and **Cancel**. The status line then reads *Portal demo is running*.
 - **Interaction:** click or **1 · 2 · 3** starts; the launcher hides once the experience has drawn its
   first frame and comes back when it ends (closed, **⌘/Ctrl + Shift + L**, or failed). One experience at

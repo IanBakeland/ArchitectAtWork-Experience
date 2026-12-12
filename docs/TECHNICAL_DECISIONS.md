@@ -173,12 +173,12 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
   screens' places inside one borderless window spanning both displays (the hallway's span, limited to the two
   chosen displays; `?screens=` from `electron/main.js`). People: the hallway's webcam + MediaPipe provider with 2D
   matching (people walk one behind the other), their position along the tunnel only (`walkers.js`, the camera's
-  image direction chosen in the launcher), the hallway's smoothing (`people.js`), and per person two touch slots
+  camera's position chosen in the launcher: the middle of an LED screen, looking across), the hallway's smoothing (`people.js`), and per person two touch slots
   with strength 0 and a wake, one on each wall. The demo is the old page, moved unchanged into `demo.js`.
 - **Why:** one simulation keeps both walls one system at the cost of one; no new code for detection or smoothing;
   the wall's shaders are untouched (the wake already exists, `src/wall/network.js` only takes an optional per-slot
   strength and radius, and the wall's output stays the same).
-- **Limits:** position along the tunnel read linearly from the image (perspective makes the far end read slow;
+- **Limits:** position along the tunnel read linearly from the image (perspective makes what is far from the camera read slow;
   upgrade: a two-point calibration); four people at once (eight touch slots); two screens of different sizes are
   stretched to their halves; the spanning window needs the two LED displays next to each other in the display
   arrangement (and on macOS *Displays have separate Spaces* off).

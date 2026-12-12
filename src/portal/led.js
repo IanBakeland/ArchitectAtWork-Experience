@@ -8,7 +8,8 @@
 //
 // People walking through: ?input=camera (default) | sim | off, ?camera=<part of its name>, ?direction=
 // right|down|left|up (which way someone going from the entrance to the exit moves in the camera image,
-// default up: the camera hangs above the entrance, looking down into the portal at an angle). The webcam
+// default right: the camera hangs in the middle of the left LED screen, looking across and down; the
+// launcher names these as camera positions). The webcam
 // + MediaPipe of the hallway (src/hallway/tracking.js), never a Kinect. walkers.js turns them into a
 // wake on both LED walls. Keys: D = debug view (camera image, people, the wakes), Shift+K = simulator.
 
@@ -21,7 +22,7 @@ import { createWalkers, DIRECTIONS, parseScreens } from './walkers.js';
 
 export function createLedView({ renderer, engine, params }) {
 	const screens = parseScreens(params.get('screens'));
-	const direction = DIRECTIONS.includes(params.get('direction')) ? params.get('direction') : 'up';
+	const direction = DIRECTIONS.includes(params.get('direction')) ? params.get('direction') : 'right';
 	const input = ['camera', 'sim', 'off'].includes(params.get('input')) ? params.get('input') : 'camera';
 	const tracking = createTracking(new URLSearchParams({
 		kinect: input, camera: params.get('camera') ?? '', match: '2d',

@@ -158,13 +158,16 @@ $('setup-save').addEventListener('click', async () => {
 	if (result.ok) $('setup').hidden = true;
 });
 
-// ─── Portal set-up: its two LED screens, the webcam above it and the way people walk in its image ───
+// ─── Portal set-up: its two LED screens, the webcam and where it hangs ───
 // Checked and saved by the launcher (launcher/portal.js). Demo starts the 3D model instead (for the jury).
-const DIRECTIONS = [
-	{ value: 'up', text: 'Away from the camera (up): it hangs above the entrance, looking in' },
-	{ value: 'down', text: 'Toward the camera (down): it hangs above the exit, looking back' },
-	{ value: 'right', text: 'Left to right, as seen with D (the camera looks across)' },
-	{ value: 'left', text: 'Right to left, as seen with D (the camera looks across)' },
+// Where the camera hangs gives the way people walk to the exit in its mirrored image (the page's ?direction=):
+// on the left wall it faces right, so the entrance is right in its own image, left once mirrored: walking
+// to the exit is left to right. On the right wall the other way round. Left and right as seen walking in.
+const POSITIONS = [
+	{ value: 'right', text: 'On the left LED screen, in the middle, looking across and down' },
+	{ value: 'left', text: 'On the right LED screen, in the middle, looking across and down' },
+	{ value: 'up', text: 'Above the entrance, looking in' },
+	{ value: 'down', text: 'Above the exit, looking back' },
 ];
 
 async function openPortalSetup() {
@@ -173,7 +176,7 @@ async function openPortalSetup() {
 	const cameras = [...new Set(devices.filter((d) => d.kind === 'videoinput' && d.label).map((d) => d.label))];
 	const p = saved.portal ?? {
 		left: saved.displays[0]?.index ?? 1, right: saved.displays[1]?.index ?? 2,
-		input: 'camera', camera: '', direction: 'up',
+		input: 'camera', camera: '', direction: 'right',
 	};
 	const screens = saved.displays.map((d) => ({
 		value: String(d.index),
@@ -188,7 +191,7 @@ async function openPortalSetup() {
 		{ value: 'off', text: 'None (phones only)' },
 	];
 	fill($('portal-input'), inputs, p.input === 'camera' ? `camera:${p.camera}` : p.input);
-	fill($('portal-direction'), [...DIRECTIONS], p.direction);
+	fill($('portal-direction'), [...POSITIONS], p.direction);
 	$('portal-error').hidden = true;
 	$('portal-setup').hidden = false;
 	$('portal-setup').scrollIntoView({ block: 'nearest' });
