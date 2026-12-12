@@ -14,9 +14,10 @@ to touch it: the web tears open and **"TOUCH & EXPLORE"** appears inside (§1,
 *The prompt for visitors*).
 
 **The LED portal** (`portal.html`, §8a): the same particle wall on the two LED walls of the
-walk-through portal, as a 3D model you can explore with the mouse or a touchpad. The portal is
-shown virtually, because we do not have the means to build the real one. It is not
-touchable; its own printed QR code lets phones choose its materials.
+walk-through portal. On the real LED screens a webcam above the portal makes the particles fly
+along with the people walking through it; its own printed QR code lets phones choose its
+materials. For the jury there is a **demo**: the portal as a 3D model to explore with the mouse
+or a touchpad. It is not touchable.
 
 **The hallway screen** (`hallway.html`, [docs/hallway.md](docs/hallway.md)): the same particle
 wall for a hallway, steered by people walking past (a Kinect v2, or a webcam to test): walking
@@ -249,7 +250,7 @@ browser or the desktop app's Electron), the bridge in Node.
 | | macOS | Windows 10/11 |
 |---|---|---|
 | TouchWall (`index.html`) | yes | yes |
-| LED portal (`portal.html`) | yes | yes |
+| LED portal (`portal.html`) | yes, LED mode with a webcam + MediaPipe | yes, the same (no Kinect) |
 | Hallway (`hallway.html`) | webcam + MediaPipe (default) | Kinect v2 (default), webcam as fallback or with `?kinect=camera` |
 | LiDAR RPLIDAR C1 | `/dev/cu.usbserial-*`, driver built in | `COM3` etc., found by its CP2102N chip (USB vendor id 10C4) |
 | ESP32 distance sensor | `/dev/cu.usbmodem*` / `cu.usbserial-*` | a `COM` port |
@@ -260,7 +261,7 @@ browser or the desktop app's Electron), the bridge in Node.
 
 | Where | Decides | Platform-specific modules behind it |
 |---|---|---|
-| `pickSource()` in `src/hallway/tracking.js` (the page; tested in `test/hallway.test.js`) | the hallway's tracking: Kinect on Windows, webcam elsewhere | **Windows:** `src/hallway/tracking/kinect.js` (WebSocket client) → `kinect-bridge/` (C#, Kinect for Windows SDK 2.0, `KinectBridge.exe`). **macOS:** `src/hallway/tracking/camera.js` + `detector.worker.js` → MediaPipe in `public/hallway/mediapipe/` |
+| `pickSource()` in `src/hallway/tracking.js` (the page; tested in `test/hallway.test.js`) | the hallway's tracking: Kinect on Windows, webcam elsewhere (the portal always asks for the webcam) | **Windows:** `src/hallway/tracking/kinect.js` (WebSocket client) → `kinect-bridge/` (C#, Kinect for Windows SDK 2.0, `KinectBridge.exe`). **macOS:** `src/hallway/tracking/camera.js` + `detector.worker.js` → MediaPipe in `public/hallway/mediapipe/` |
 | `findPort()` in `bridge/lidar.js` (Node) | how the lidar's serial port is found | Windows: serialport's port list by vendor id; macOS / Linux: the `/dev` names |
 | `process.platform` in `electron/` (the desktop app) | starting `KinectBridge.exe` (Windows), the camera permission prompt and the Spaces check (macOS), `taskkill` for a child's process tree (Windows), shortcuts | — |
 
@@ -419,6 +420,11 @@ Every start, restart and its reason is written to `logs/watchdog.log` in the app
 | `lidar` | `""` | wall only: `""` find the lidar, `"fake"` the simulated wall, `"off"`, or a port (`/dev/cu.usbserial-110`, `COM3`) |
 | `sensor` | `""` | wall only, the ESP32 distance sensor (§1): `""` find it, `"off"`, or a port |
 | `input` | `"lidar"` | wall only: `"mouse"` uses the mouse instead (no setup screens) |
+| `mode` | `"led"` | portal only: `"led"` the installation on the LED screens, `"demo"` the 3D model (§8a) |
+| `left`, `right` | `0` | portal only: the left and the right LED screen, `1`, `2`… from left to right; `0` = the window's two halves |
+| `input` | `"camera"` | portal only: `"camera"` (a webcam + MediaPipe), `"sim"` or `"off"` |
+| `camera` | `""` | portal (and hallway): the webcam, part of its name; `""` the default camera |
+| `direction` | `"up"` | portal only: which way people walking from the entrance to the exit move in the camera image: `"up"`, `"down"`, `"left"`, `"right"` |
 | `fullscreen` | `true` | start full screen |
 
 Each can also be given as an argument, e.g. `TouchWall.exe --lidar=fake --fullscreen=false`. The
@@ -468,7 +474,7 @@ under Releases; the separate apps are built locally only.
 ## 5b. Architect@Work Experience: one app for all three
 
 **Architect@Work Experience** is one desktop app with a selection screen for the three experiences:
-**TouchWall** (the touch wall and its LiDAR), **Portal** (the LED portal) and **Hallway** (people
+**TouchWall** (the touch wall and its LiDAR), **Portal** (the LED portal, or its 3D demo) and **Hallway** (people
 walking past: the Kinect v2 on Windows, the webcam on macOS; [docs/hallway.md](docs/hallway.md)).
 Choose one (click, or **1**, **2**, **3**); it starts full screen and the launcher steps aside.
 **⌘ ⇧ L** (Mac) or **Ctrl + Shift + L** (Windows), or closing the experience, brings the launcher back.
@@ -491,6 +497,10 @@ the same user folders), as a separate process of the launcher. So:
   its people input (one Kinect per computer, a webcam for each further one), its screen and its sound
   output; they start, stop and recover together but each in its own process
   ([docs/hallway.md](docs/hallway.md), *Several hallways on one PC*).
+- **The portal's set-up.** **Set up** on the Portal card chooses the left and the right LED screen, the
+  webcam above the portal and which way people walk through it in the camera's image (§8a). **Start**
+  runs the LED installation with it; **Demo** in the set-up starts the 3D model of the portal instead,
+  for the jury (no LED screens or camera needed).
 - **Unattended start.** `settings.json` in the launcher's user folder (`Architect@Work Experience/`):
   `{"start": "wall"}` starts that experience by itself after a reboot; `""` (default) waits for a choice.
   The launcher's own log is `logs/launcher.log` there.
@@ -675,10 +685,44 @@ redeploy it**, or phones will steer the wrong products.
 
 ## 8a. The LED portal page
 
-**The portal is shown virtually.** We do not have the means to build the real LED portal
-(the frames, the LED walls and their controllers) for the event, so it is presented as this
-3D page on a screen instead. Its QR code, phones and particle system work exactly as they would
-on the real LED walls.
+The portal page has two modes, one particle system:
+
+| | **LED** (`?mode=led`, the installation; the launcher's **Start**) | **Demo** (the default; the launcher's **Demo**) |
+|---|---|---|
+| Shows | the wall image on the two real LED screens | a 3D model of the portal to look around in |
+| Reacts to | phones and the people walking through (webcam) | phones |
+| For | the event | the jury, or anywhere without the LED portal |
+
+### LED mode: the real portal
+
+- **Two screens, one image.** The particle wall is rendered once (one simulation, so both walls
+  stay one system); its left half goes to the left LED screen, its right half to the right one,
+  folded round the tunnel as in the 3D model: the outer edges of both screens are the entrance end.
+  The desktop app spans one borderless window over the two screens chosen in the set-up and tells the
+  page where they are (`?screens=`); a missing screen: the main display, split in two (logged). The
+  image keeps the screens' shape (the wall is 6 m wide, its height follows), as the touch wall's.
+- **People walking through.** A webcam hangs high at one end of the portal, looking down into it
+  at an angle. MediaPipe's person detector (the hallway's webcam provider, §3a; never a Kinect) finds
+  everyone in it; only their position along the tunnel counts (`src/portal/walkers.js`). Each person
+  becomes a wake on both LED walls at the same place in the tunnel, moving with them: the particles
+  fly along toward wherever they walk. Standing still leaves no wake; nobody forms a material by
+  walking (materials come from phones). Up to four people at once.
+- **Set-up** (launcher, Portal card, **Set up**): the left and the right LED screen, the camera (or
+  the simulator, or none), and the walking direction in the camera image: *away from the camera* when
+  it hangs above the entrance, *toward the camera* above the exit, *left to right* or *right to left*
+  when it looks across. Check on site with **D**: the camera image with a dot on every person, a ring
+  on both screens where their wake is and an arrow that must point toward the exit. Wrong way: choose
+  the opposite direction. Shift+K toggles the simulator.
+- **Limits:** the camera position along the tunnel is read linearly from the image, so with a steep
+  angle the far end reads a little slow; two LED screens of different sizes are each stretched to
+  their half; a person hidden behind another for more than half a second loses their wake for that moment.
+
+```bash
+npm run dev   # then http://localhost:5173/portal.html?mode=led&input=sim&direction=right&debug
+              # (?input=camera for the webcam, &screens=l,t,w,h,l,t,w,h to place the two screens)
+```
+
+### Demo: the 3D model
 
 `portal.html` shows the A@W LED portal (the walk-through tunnel at the Hall 4 end of the
 bridge) as a 3D model: a box tunnel of Matrix frames, 3 m wide, 2.5 m high and 3 m deep, two
@@ -698,7 +742,7 @@ forms differ from the touch wall's, as in the virtual demo.
 - **Looking around.** Mouse: drag to look around, scroll the wheel to zoom, right-drag or
   shift-drag to move. MacBook touchpad: swipe with two fingers to look around, pinch to zoom.
   Double-click starts the view over, **F** is full screen. Zoom in far enough to stand inside.
-- **Not touchable.** Clicks and drags only move the view; the particles react to phones only.
+- **Not touchable.** Clicks and drags only move the view; in the demo the particles react to phones only.
 - **Its own QR code, its own room.** The portal listens to `VITE_PORTAL_ROOM` (in `.env.local`,
   next to `VITE_WALL_ROOM`; `?room=` overrides it). `npm run qr-pdf -- --portal` writes
   `~/Downloads/TouchWall-Portal-QR.pdf` with the link
@@ -714,7 +758,7 @@ npm run dev          # then open http://localhost:5173/portal.html
 ```
 
 It needs WebGPU like the wall, and it simulates the whole wall (400 000 + 480 000 particles)
-on top of drawing the model, so use the event's computer or a recent Mac.
+on top of drawing the model (or the two LED screens), so use the event's computer or a recent Mac.
 
 ---
 
@@ -734,8 +778,9 @@ npm test             # all tests (node:test)
 | `test/network.test.js` | The TD hand logic on the CPU: the shader hash, `concepts.csv` / `colors.csv`, a material locked per hand, anchored when the hand moves on and freed after it flowed back, a phone product as a hand, the colour match against `colors.csv`, photo crossfades, bridges growing and fading, innovation words (own name above the material, related words from the edges, touching a word, at most 3 ambient words timed to the clouds), one tap keeping its material 7 s, no material too close to another until its last 2 s, a material moving aside for the call to touch, the photo contrast stretch |
 | `test/bridge.test.js` | Lidar packet decoding; the driver on serialport's mock port (info, whole revolutions, resync after a stray byte, unplug mid-scan); the ESP32 lines (distance, button, boot log) and its driver (split lines, unplug); fake ray casting, scenes and visitor |
 | `test/hallway.test.js` | The hallway: walking makes wind and no material, standing still gathers one, someone who leaves fades out, the ambient visitor, its hand data (a material for standing, a wake for walking), `applyHallway()`, the sound's notes, and `pickSource()`: the Kinect on Windows, the webcam elsewhere, `?kinect=` overrides |
-| `test/launcher.test.js` | The launcher's hallway set-up: a Kinect room and a webcam room on one Windows PC, refusals with a reason (the Kinect off Windows, a camera or screen used twice), cleaning the settings |
+| `test/launcher.test.js` | The launcher's hallway set-up: a Kinect room and a webcam room on one Windows PC, refusals with a reason (the Kinect off Windows, a camera or screen used twice), cleaning the settings; the portal's set-up (two different LED screens, input, direction) and its arguments, LED or demo |
 | `test/page.test.js` | `?points=` parsing shared by the three pages |
+| `test/portal.test.js` | The LED portal: walking to the exit flies along on both walls toward the exit, standing or leaving fades the wake, four people at most, `?screens=`; the wall network keeps a touch's wake and takes a walker's own |
 | `test/hub.test.js`, `zoneSessions.test.js`, `csv.test.js` | Phone server (from ThreeToTouchDesigner); a 7th phone's product pick takes the zone held longest, never one that is only fading out; only a phone showing a product can tilt it, clamped to -100..100 |
 
 **Measured** (MacBook, Apple silicon):
@@ -819,7 +864,9 @@ src/
   shared/            config, photo library, phone API address (wall, phone page, servers),
                      watchdog.js (watchdog layer 1, every page), page.js (?points=, F key)
   phone/             the phone page
-  portal/            the LED portal page: main.js (view, phones, loop), model.js (3D model)
+  portal/            the LED portal page: main.js (mode, phones, loop), led.js (the two LED screens,
+                     the webcam), walkers.js (people walking through → a wake on both walls),
+                     demo.js + model.js (the 3D demo)
   hallway/           the hallway screen (docs/hallway.md): people, tracking (Kinect/webcam/simulator), sound, WebGL2 field
 kinect-bridge/     the hallway's Kinect v2 bridge (C#, Windows)
 server/            Vite plugins: phone server (+ hub.js, zoneSessions.js), LiDAR bridge

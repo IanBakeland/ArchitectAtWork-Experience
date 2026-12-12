@@ -34,8 +34,8 @@ by the other two.
 
 | | TouchWall | LED portal | Hallway |
 |---|---|---|---|
-| Input | hands on the wall (LiDAR), phones | phones only; the mouse moves the view | people walking past (Kinect / webcam), the mouse to test |
-| Gesture → response | touch = a material under the hand | a phone's pick = a material in its place | walking = a wake (0.9 m, a hand's is 0.45 m); standing 0.5 s = a material |
+| Input | hands on the wall (LiDAR), phones | phones and people walking through (webcam); in the demo the mouse moves the view | people walking past (Kinect / webcam), the mouse to test |
+| Gesture → response | touch = a material under the hand | a phone's pick = a material in its place; walking through = a wake on both LED walls, flying toward the exit with you | walking = a wake (0.9 m, a hand's is 0.45 m); standing 0.5 s = a material |
 | Text on the image | innovation words, hidden names, *TOUCH & EXPLORE* | words and hidden names, smaller (`textHeight` 0.14 m); no call to touch | none: no words, no names, no instruction |
 | Materials | up to 4, 1.7 m | up to 6 (one per phone place), 0.8 m, three per LED wall | as the wall |
 | Forms | the wall's seed | its own seed (11), so the portal does not repeat the wall | the wall's |
@@ -43,8 +43,15 @@ by the other two.
 | Sound | none | none | soft, follows the image (docs/hallway.md, *Design notes*) |
 
 Shared conventions: everything eases (no cuts), colour comes only from the photos, visitors never see
-technical information, and the raw colour pipeline (no tone mapping) is kept on every page; the portal
-renders its 3D model in sRGB and undoes that on the LED walls, so they look like the wall.
+technical information, and the raw colour pipeline (no tone mapping) is kept on every page; the portal's
+LED mode outputs it as the touch wall does, its 3D demo renders the model in sRGB and undoes that on the
+LED walls, so they look like the wall.
+
+**The portal's two walls are one image.** Walking through, you have one LED wall on each side; the wall
+image is folded round you (left wall: entrance → exit, right wall: exit → entrance), so a wake on both
+walls at your place moves the same way you do on both sides: the tunnel seems to stream along with you.
+Walking makes no materials: in the portal they stay the phones' answer, and a crowd walking through
+would otherwise fill the walls with them.
 
 ## 2. The particle image
 
@@ -230,7 +237,7 @@ identity at its plainest (brand book 2024) and nothing of the particle look.
 - **Layout and spacing:** everything aligned left on an 8 px unit; page margins 40 × 56 px; three equal
   columns with 32 px gaps (one column, visual beside the text, under 1100 px). Each experience: a
   visual in the brand's **8 / 5** ratio (its stacked-cards proportion), a hairline with the number
-  (01–03) and its input (LiDAR + distance sensor, Phones, Kinect v2 or Webcam), the name, two lines of
+  (01–03) and its input (LiDAR + distance sensor, Phones + webcam, Kinect v2 or Webcam), the name, two lines of
   text and one button. No cards with borders or backgrounds: the hairline and the image make the group.
 - **Visuals:** a still of each experience itself (`wall.jpg`, `portal.jpg`, `hallway.jpg`, 800 × 500),
   taken from the running pages; no illustrations.
@@ -245,6 +252,10 @@ identity at its plainest (brand book 2024) and nothing of the particle look.
   **Cancel**. Selects as the buttons: black, 1 px `#2A2A2A` border, square. A refused set-up (a second
   Kinect, a webcam or screen used twice) says why in red under the rows. With more than one hallway the
   card's input label reads *2 hallways*.
+- **Portal set-up:** the same quiet **Set up** on the Portal card opens the same kind of section: a short
+  explanation, four labelled selects in two columns (left LED screen, right LED screen, camera, walking
+  direction in the camera image), then **Save**, **Demo** (quiet: the 3D model for the jury, started at
+  once) and **Cancel**. The status line then reads *Portal demo is running*.
 - **Interaction:** click or **1 · 2 · 3** starts; the launcher hides once the experience has drawn its
   first frame and comes back when it ends (closed, **⌘/Ctrl + Shift + L**, or failed). One experience at
   a time: the other buttons are disabled meanwhile. **F11** full screen. No animation or transitions:

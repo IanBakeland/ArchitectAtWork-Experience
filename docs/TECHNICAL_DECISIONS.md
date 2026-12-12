@@ -23,6 +23,7 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
 | 9 | A three-layer watchdog for unattended days | 01, 04 |
 | 10 | WebGL2 fallback for the hallway only | 01, 04 |
 | 11 | Cleanup 2026-12: small verified changes, no restructuring | 02 |
+| 12 | The real LED portal: one image over two screens, a wake from a webcam | 01, 04, 02 |
 
 ---
 
@@ -158,3 +159,36 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
   No performance change was intended: the changes are outside the render loops.
 - **Still to test on Windows:** `npm run dev:fake` in cmd and PowerShell; the Kinect bridge restart without listener build-up;
   `COM` port detection; the hallway with a real Kinect.
+
+## 12. The real LED portal: one image over two screens, a wake from a webcam
+
+- **Challenge:** the portal was only a 3D model (for the jury). The real portal has two LED screens facing each
+  other across a walk-through tunnel; it should also react to the people walking through, with a plain webcam.
+- **Original:** `portal.html` rendered the wall image into a texture on a 3D model; phones only.
+- **Alternatives:** a window per LED screen, each with its own particle simulation (double GPU work, two
+  simulations that drift apart, and a webcam opens for one page only); drawing into a second window's canvas from
+  one WebGPU device (not supported by three.js's renderer, fragile); the Kinect (the user's choice: a webcam, and
+  the portal must also run on a Mac).
+- **Chosen:** `?mode=led`: one simulation renders the 6 m wall image once; two quads show its halves in the two
+  screens' places inside one borderless window spanning both displays (the hallway's span, limited to the two
+  chosen displays; `?screens=` from `electron/main.js`). People: the hallway's webcam + MediaPipe provider with 2D
+  matching (people walk one behind the other), their position along the tunnel only (`walkers.js`, the camera's
+  image direction chosen in the launcher), the hallway's smoothing (`people.js`), and per person two touch slots
+  with strength 0 and a wake, one on each wall. The demo is the old page, moved unchanged into `demo.js`.
+- **Why:** one simulation keeps both walls one system at the cost of one; no new code for detection or smoothing;
+  the wall's shaders are untouched (the wake already exists, `src/wall/network.js` only takes an optional per-slot
+  strength and radius, and the wall's output stays the same).
+- **Limits:** position along the tunnel read linearly from the image (perspective makes the far end read slow;
+  upgrade: a two-point calibration); four people at once (eight touch slots); two screens of different sizes are
+  stretched to their halves; the spanning window needs the two LED displays next to each other in the display
+  arrangement (and on macOS *Displays have separate Spaces* off).
+- **Tested (2026-12-12, Apple M4, one display):** `test/portal.test.js` (walking to the exit flies along on both
+  walls toward the exit, standing or leaving fades the wake, four people at most, `?screens=`, the wall network's
+  wake unchanged for touches) and `test/launcher.test.js` (the set-up's checks and arguments); 97 tests pass.
+  Headless Chromium: the demo renders as before (~56 fps); LED mode with the simulator (~55 fps, wakes mirrored on
+  both screens) and Chromium's fake camera (status *camera*, ~19 detections/s, screens placed by `?screens=`), 0
+  console errors; the wall (live) and the hallway (a material forms) unchanged. In Electron via the launcher: the
+  set-up lists screens and cameras, refuses one screen twice, **Demo** starts the 3D view, **Start** runs LED mode
+  with the saved set-up and falls back to the split main display when screen 2 is missing.
+  **Not tested:** two real LED displays, a real person walking through under a real webcam, Windows.
+
