@@ -236,12 +236,15 @@ function spawnKinectBridge() {
 	child.stdout.on('data', out);
 	child.stderr.on('data', out);
 	child.on('error', (err) => log('error', `KinectBridge failed to start: ${err.message}`));
+	// one quit handler per running bridge: removed when it exits, or every restart would add one
+	const kill = () => child.kill();
+	app.on('before-quit', kill);
 	child.on('exit', (code) => {
+		app.off('before-quit', kill);
 		if (quitting) return;
 		log('warn', `KinectBridge stopped (code ${code}), restarting in 3 s`);
 		setTimeout(startKinectBridge, 3000);
 	});
-	app.on('before-quit', () => child.kill());
 }
 
 // ─── Hallway: one window across all displays (span) ───────────────────────────────────────────
