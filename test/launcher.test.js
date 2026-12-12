@@ -8,6 +8,7 @@ const webcam = { kinect: 'camera', camera: 'Logitech C920', display: 2, audio: '
 test('launcher hallways: a Kinect room and a webcam room on one Windows PC', () => {
 	assert.deepEqual(checkHallways([kinect, webcam], 'win32'), { hallways: [kinect, webcam] });
 	assert.deepEqual(hallwayArgs(webcam), ['--kinect=camera', '--camera=Logitech C920', '--display=2', '--audio=HDMI 2']);
+	assert.deepEqual(hallwayArgs(kinect), ['--kinect=', '--display=1', '--audio=HDMI 1']);
 });
 
 test('launcher hallways: what cannot work is refused with a reason', () => {

@@ -37,5 +37,7 @@ export function checkHallways(list, platform) {
 	return { hallways };
 }
 
-// the hallway settings of one room as main.js command line arguments
-export const hallwayArgs = (h) => [`--kinect=${h.kinect}`, `--camera=${h.camera}`, `--display=${h.display}`, `--audio=${h.audio}`];
+// the hallway settings of one room as main.js command line arguments. No camera chosen (a Kinect hallway):
+// none passed, so the camera in that hallway's own settings.json is its webcam if the Kinect runtime is missing
+export const hallwayArgs = (h) => [`--kinect=${h.kinect}`, ...(h.camera ? [`--camera=${h.camera}`] : []),
+	`--display=${h.display}`, `--audio=${h.audio}`];
