@@ -28,6 +28,24 @@
 				<button id="setup-close" type="button" class="quiet">Cancel</button>
 			</div>
 		</section>
+		<section id="portal-setup" class="setup" hidden aria-labelledby="portal-title">
+			<h2 id="portal-title">Portal set-up</h2>
+			<p class="setup-help">The portal's two LED screens and the webcam above it: the particles fly along with
+				whoever walks through, phones keep working. <strong>Demo</strong> shows the 3D model of the portal
+				instead, for the jury: no LED screens or camera needed.</p>
+			<div class="portal-fields">
+				<label>Left LED screen<select id="portal-left"></select></label>
+				<label>Right LED screen<select id="portal-right"></select></label>
+				<label>Camera<select id="portal-input"></select></label>
+				<label>Walking through, in the camera image<select id="portal-direction"></select></label>
+			</div>
+			<p id="portal-error" class="setup-error" role="alert" hidden></p>
+			<div class="setup-actions">
+				<button id="portal-save" type="button">Save</button>
+				<button id="portal-demo" type="button" class="quiet">Demo</button>
+				<button id="portal-close" type="button" class="quiet">Cancel</button>
+			</div>
+		</section>
 		<section id="status" class="status" hidden aria-live="polite">
 			<p id="status-text"></p>
 			<button id="stop" type="button">Stop</button>

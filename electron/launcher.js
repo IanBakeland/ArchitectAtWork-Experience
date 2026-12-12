@@ -19,6 +19,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkHallways, hallwayArgs, MAX_HALLWAYS } from './launcher/hallways.js';
+import { checkPortal, portalArgs } from './launcher/portal.js';
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? null;
 
@@ -55,7 +56,7 @@ function runLauncher() {
 			name: 'Portal',
 			app: 'TouchWall LED Portal',
 			text: 'The LED portal. The material web on the tunnel walls, steered by phones and by passing by.',
-			input: 'Phones',
+			input: 'Phones + webcam',
 		},
 		hallway: {
 			name: 'Hallway',
@@ -90,6 +91,8 @@ function runLauncher() {
 	// start     an experience to start by itself (a kiosk PC after a power cut)
 	// hallways  the hallway rooms on this PC (launcher/hallways.js), set up on the launcher's Hallway card;
 	//           absent: one hallway with its own settings.json, as the separate app
+	// portal    the LED portal's screens, webcam and walking direction (launcher/portal.js), set up on its
+	//           card; absent: the portal's own settings.json
 	const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 	let settings = { start: '' };
 	try {
@@ -102,11 +105,16 @@ function runLauncher() {
 		if (checked.error) log('error', `settings.json hallways: ${checked.error} Using one hallway.`);
 		settings.hallways = checked.hallways ?? null;
 	}
+	if (settings.portal) {
+		const checked = checkPortal(settings.portal);
+		if (checked.error) log('error', `settings.json portal: ${checked.error} Using the portal's own settings.`);
+		settings.portal = checked.portal ?? null;
+	}
 	const autostart = arg('start') ?? settings.start;
 
 	// ─── State, sent to the window on every change ───
-	// phase: idle · starting (processes started, not all drawn yet) · running · stopping
-	const state = { phase: 'idle', id: null, error: null, failed: null };
+	// phase: idle · starting (processes started, not all drawn yet) · running · stopping. demo: the portal's 3D demo
+	const state = { phase: 'idle', id: null, demo: false, error: null, failed: null };
 	// the running experience's processes: one, or one per hallway room. Each { proc, i, room, name, served, ready }
 	let group = [], win = null, quitting = false, crashes = [], tail = [], ending = null;
 
@@ -126,12 +134,13 @@ function runLauncher() {
 	}
 
 	// ─── Start, watch, stop ───
-	function start(id) {
+	// demo: the portal's 3D model (for the jury) instead of the LED installation
+	function start(id, demo = false) {
 		if (!Object.hasOwn(EXPERIENCES, id)) return { ok: false, error: 'unknown experience' };
 		if (group.length) return { ok: false, error: `${EXPERIENCES[state.id].name} is still running` };
 		crashes = [];
 		tail = [];
-		set({ phase: 'starting', id, error: null });
+		set({ phase: 'starting', id, demo: id === 'portal' && demo, error: null });
 		const list = id === 'hallway' ? rooms() : [null];
 		list.forEach((room, i) => launch(id, i, room, list.length));
 		globalShortcut.register(SHORTCUT, stop);
@@ -143,7 +152,8 @@ function runLauncher() {
 		// the experience's own settings (lidar=fake, kinect=sim…) can be given to the launcher too: they
 		// come first, and main.js takes the first of each
 		const pass = process.argv.filter((a) => /^--(room|lidar|sensor|input|kinect|points|webgl|span|fullscreen)=/.test(a));
-		const args = [`--app=${id}`, ...(i > 0 ? [`--instance=${i + 1}`] : []), ...pass, ...(room ? hallwayArgs(room) : [])];
+		const own = room ? hallwayArgs(room) : id === 'portal' ? portalArgs(settings.portal, state.demo) : [];
+		const args = [`--app=${id}`, ...(i > 0 ? [`--instance=${i + 1}`] : []), ...pass, ...own];
 		log('info', `starting ${name}: ${args.join(' ')}`);
 		const proc = spawn(process.execPath, app.isPackaged ? args : [LAUNCHER, ...args], {
 			env: { ...process.env, TOUCHWALL_LAUNCHER: '1' },
@@ -240,7 +250,7 @@ function runLauncher() {
 
 	// failed: whose settings and logs the error's button opens
 	function back(error, failed = null) {
-		set({ phase: 'idle', id: null, error, failed });
+		set({ phase: 'idle', id: null, demo: false, error, failed });
 		if (!win || win.isDestroyed()) return createWindow();
 		win.show();
 		win.focus();
@@ -281,23 +291,27 @@ function runLauncher() {
 		return win;
 	}
 
-	// ─── IPC: six requests, only from the launcher's own page, every argument checked ───
+	// ─── IPC: eight requests, only from the launcher's own page, every argument checked ───
 	const fromLauncher = (e) => win && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame;
 	ipcMain.handle('launcher:state', (e) => (fromLauncher(e) ? view() : null));
-	ipcMain.handle('launcher:start', (e, id) => (fromLauncher(e) && typeof id === 'string' ? start(id) : { ok: false }));
+	ipcMain.handle('launcher:start', (e, id, demo) => (fromLauncher(e) && typeof id === 'string'
+		? start(id, demo === true) : { ok: false }));
 	ipcMain.handle('launcher:stop', (e) => (fromLauncher(e) ? stop() : { ok: false }));
 	// the experience's own user folder: settings.json and logs/watchdog.log, for an operator
 	ipcMain.handle('launcher:folder', async (e, id) => {
 		if (!fromLauncher(e) || typeof id !== 'string' || !Object.hasOwn(EXPERIENCES, id)) return { ok: false };
 		return { ok: !(await shell.openPath(join(app.getPath('appData'), EXPERIENCES[id].app))) };
 	});
-	// the hallway rooms: what is saved, and the screens to choose from (the page lists cameras and outputs)
+	// the screens to choose from, numbered as main.js counts them (left to right); the page lists cameras and outputs
+	function displays() {
+		const main = screen.getPrimaryDisplay().id;
+		return screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
+			.map((d, i) => ({ index: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, main: d.id === main }));
+	}
+	// the hallway rooms: what is saved, and the screens to choose from
 	ipcMain.handle('launcher:hallways', (e) => {
 		if (!fromLauncher(e)) return null;
-		const main = screen.getPrimaryDisplay().id;
-		const displays = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
-			.map((d, i) => ({ index: i + 1, label: d.label || '', width: d.size.width, height: d.size.height, main: d.id === main }));
-		return { hallways: settings.hallways, displays, max: MAX_HALLWAYS };
+		return { hallways: settings.hallways, displays: displays(), max: MAX_HALLWAYS };
 	});
 	ipcMain.handle('launcher:saveHallways', (e, list) => {
 		if (!fromLauncher(e)) return { ok: false };
@@ -307,6 +321,18 @@ function runLauncher() {
 		writeFileSync(SETTINGS_FILE, `${JSON.stringify(settings, null, '\t')}\n`);
 		log('info', `hallways saved: ${JSON.stringify(settings.hallways)}`);
 		set({});
+		return { ok: true };
+	});
+
+	// the LED portal: what is saved, and the screens to choose from
+	ipcMain.handle('launcher:portal', (e) => (fromLauncher(e) ? { portal: settings.portal ?? null, displays: displays() } : null));
+	ipcMain.handle('launcher:savePortal', (e, p) => {
+		if (!fromLauncher(e)) return { ok: false };
+		const checked = checkPortal(p);
+		if (checked.error) return { ok: false, error: checked.error };
+		settings.portal = checked.portal;
+		writeFileSync(SETTINGS_FILE, `${JSON.stringify(settings, null, '\t')}\n`);
+		log('info', `portal saved: ${JSON.stringify(settings.portal)}`);
 		return { ok: true };
 	});
 

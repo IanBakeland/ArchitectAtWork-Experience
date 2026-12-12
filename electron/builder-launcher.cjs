@@ -17,6 +17,7 @@ module.exports = {
 		...hallway.mac,
 		icon: 'electron/launcher/icon.icns',
 		artifactName: 'Architect-at-Work-Experience-${version}-mac-${arch}.${ext}',
+		extendInfo: { NSCameraUsageDescription: 'The hallway and the LED portal see people walking past with the camera.' },
 	},
 	win: { ...hallway.win, icon: 'electron/launcher/icon.ico' },
 	nsis: { ...build.nsis, artifactName: 'Architect-at-Work-Experience-Setup-${version}-win-${arch}.${ext}' },

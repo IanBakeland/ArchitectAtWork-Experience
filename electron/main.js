@@ -1,7 +1,8 @@
 // ─── TouchWall desktop app: Electron main process ───────────────────────────────────────────
 // One main process, three apps (package.json "build", README "Desktop apps"):
 //   wall     the touch wall (index.html) with the LiDAR bridge inside the app
-//   portal   the LED portal (portal.html), phones only
+//   portal   the LED portal (portal.html): mode "led" over the two LED screens with a webcam, or "demo"
+//            (the 3D model, for the jury)
 //   hallway  the hallway screen (hallway.html), people walking past; on Windows it starts the
 //            Kinect bridge (kinect-bridge/) and keeps it running
 // The app is a kiosk that runs for days. This file keeps it alive:
@@ -89,11 +90,18 @@ function log(level, msg, meta) {
 // camera      hallway only: the webcam to use, part of its name ("" the system's default)
 // display     hallway only: the screen, 1, 2… from left to right (0 = the main display)
 // audio       hallway only: the sound output, part of its name, e.g. the HDMI of the TV ("" the default)
+// mode        portal only: "led" (the installation, the default) or "demo" (the 3D model)
+// left, right portal only, led: the left and the right LED screen, 1, 2… from left to right (0 = none: the
+//             window's two halves, e.g. one wide LED output). One borderless window covers both.
+// input       portal only, led: "camera" (a webcam + MediaPipe, never a Kinect), "sim" or "off"
+// camera      portal only, led: the webcam, part of its name ("" the system's default)
+// direction   portal only, led: which way someone walking from the entrance to the exit moves in the
+//             camera image: "up" (camera above the entrance, looking in), "down", "left" or "right"
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
 	wall: { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true },
-	portal: { room: '', fullscreen: true },
+	portal: { room: '', mode: 'led', left: 0, right: 0, input: 'camera', camera: '', direction: 'up', fullscreen: true },
 	hallway: { kinect: '', camera: '', display: 0, audio: '', points: 0, webgl: false, span: false, fullscreen: true },
 }[MODE];
 function readSettings() {
@@ -114,6 +122,14 @@ function readSettings() {
 		s.camera = String(s.camera ?? '');
 		s.audio = String(s.audio ?? '');
 		s.points = Math.max(0, Math.floor(Number(s.points)) || 0);
+	}
+	if (MODE === 'portal') {
+		s.mode = s.mode === 'demo' ? 'demo' : 'led';
+		s.left = Math.max(0, Math.floor(Number(s.left)) || 0);
+		s.right = Math.max(0, Math.floor(Number(s.right)) || 0);
+		s.input = ['camera', 'sim', 'off'].includes(s.input) ? s.input : 'camera';
+		s.camera = String(s.camera ?? '');
+		s.direction = ['up', 'down', 'left', 'right'].includes(s.direction) ? s.direction : 'up';
 	}
 	return s;
 }
@@ -179,6 +195,16 @@ function pageUrl() {
 	const q = new URLSearchParams({ restarts: String(state.restarts) });
 	if (settings.room) q.set('room', settings.room);
 	if (MODE === 'wall' && settings.input === 'mouse') q.set('input', 'mouse');
+	if (MODE === 'portal') {
+		q.set('mode', settings.mode);
+		if (settings.mode === 'led') {
+			q.set('input', settings.input);
+			if (settings.camera) q.set('camera', settings.camera);
+			q.set('direction', settings.direction);
+			const screens = ledScreens();
+			if (screens) q.set('screens', screens);
+		}
+	}
 	if (MODE === 'hallway') {
 		// empty: the page picks by platform (src/hallway/tracking.js), the same ws://127.0.0.1:8181 on Windows
 		if (settings.kinect) q.set('kinect', settings.kinect);
@@ -253,18 +279,46 @@ function spawnKinectBridge() {
 // above the taskbar and the menu bar. The page draws one wall at that aspect (src/hallway/webgpu.js).
 // macOS clips a window to one display while "Displays have separate Spaces" is on (System Settings,
 // Desktop & Dock): checked at start, a warning in the log.
-const SPAN = MODE === 'hallway' && settings.span;
+// The portal's LED mode spans the same way, over its two LED screens only (settings.left, settings.right).
+const LED_SPAN = MODE === 'portal' && settings.mode === 'led' && settings.left > 0 && settings.right > 0;
+const SPAN = (MODE === 'hallway' && settings.span) || LED_SPAN;
+const sortedDisplays = () => screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+// the portal's [left, right] LED displays, or null when one is not connected (then: the main display, split)
+let ledWarned = 0; // displays connected when that was last logged: once per change, not per call
+function ledDisplays() {
+	const displays = sortedDisplays();
+	const chosen = [displays[settings.left - 1], displays[settings.right - 1]];
+	if (chosen.every(Boolean) && chosen[0] !== chosen[1]) return chosen;
+	if (ledWarned !== displays.length) {
+		ledWarned = displays.length;
+		log('warn', `LED screens ${settings.left} and ${settings.right}: not both connected (${displays.length} are), `
+			+ 'using the main display, split in two');
+	}
+	return null;
+}
 function spanBounds() {
-	const all = screen.getAllDisplays().map((d) => d.bounds);
+	const all = (LED_SPAN ? (ledDisplays() ?? [screen.getPrimaryDisplay()]) : screen.getAllDisplays()).map((d) => d.bounds);
 	const x = Math.min(...all.map((b) => b.x)), y = Math.min(...all.map((b) => b.y));
 	const right = Math.max(...all.map((b) => b.x + b.width)), bottom = Math.max(...all.map((b) => b.y + b.height));
 	return { x, y, width: right - x, height: bottom - y };
 }
 // settings.display: the window's screen, 1, 2… from left to right (then top to bottom). Not connected
 // (a TV switched off): the main display, until it is back (placeWindows).
+// ?screens= for the portal page: where the left and the right LED screen are in the spanning window, as
+// shares of it (src/portal/walkers.js parseScreens). Absent: the page splits its window in two halves.
+function ledScreens() {
+	const chosen = LED_SPAN && ledDisplays();
+	if (!chosen) return '';
+	const box = spanBounds();
+	const share = (v) => Math.min(1, Math.max(0, v)).toFixed(4);
+	return chosen.flatMap(({ bounds: b }) => [
+		share((b.x - box.x) / box.width), share((b.y - box.y) / box.height), share(b.width / box.width),
+		share(b.height / box.height),
+	]).join(',');
+}
 function displayBounds() {
 	if (MODE !== 'hallway' || !settings.display) return null;
-	const displays = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+	const displays = sortedDisplays();
 	const d = displays[settings.display - 1];
 	if (!d) log('warn', `display ${settings.display} is not connected (${displays.length} are), using the main display`);
 	return d?.workArea ?? null;
@@ -289,7 +343,7 @@ function checkSpaces() {
 	if (process.platform !== 'darwin') return;
 	execFile('defaults', ['read', 'com.apple.spaces', 'spans-displays'], (_err, out) => {
 		if (String(out).trim() === '1') return;
-		log('warn', 'span: macOS "Displays have separate Spaces" is on, so the hallway covers one display only. '
+		log('warn', 'span: macOS "Displays have separate Spaces" is on, so the window covers one display only. '
 			+ 'Switch it off (System Settings, Desktop & Dock), then log out and in.');
 	});
 }
@@ -433,7 +487,9 @@ if (!app.requestSingleInstanceLock()) {
 		// the Kinect ("" on Windows, ws://…) too: the page falls back to the webcam when the Kinect runtime
 		// is missing (tracking.js). Nothing asks for the camera unless that happens.
 		const webcam = settings.kinect !== 'sim' && settings.kinect !== 'off';
-		const camera = MODE === 'hallway' && webcam;
+		// the portal's LED mode with a webcam (src/portal/led.js), never in its demo
+		const camera = (MODE === 'hallway' && webcam)
+			|| (MODE === 'portal' && settings.mode === 'led' && settings.input === 'camera');
 		// span: no HTML full screen either (the page's F key), it would shrink the window to one display
 		const allowed = (permission) => (permission === 'fullscreen' && !SPAN) || (camera && permission === 'media');
 		// the sound output is found by its name, which a page only sees with a media *check*; no camera opens
@@ -454,12 +510,15 @@ if (!app.requestSingleInstanceLock()) {
 		active = createWindow({ show: true, fullscreen: settings.fullscreen });
 		if (SPAN) {
 			checkSpaces();
-			log('info', 'span: one window across all displays', spanBounds());
+			log('info', LED_SPAN ? 'span: one window across the two LED screens' : 'span: one window across all displays',
+				spanBounds());
 		}
 		if (SPAN || (MODE === 'hallway' && settings.display)) {
-			// a TV switched on or off, or another resolution; once the displays have settled
+			// a TV switched on or off, or another resolution; once the displays have settled. The portal's page
+			// knows where its two screens are (?screens=): it starts again with the new places.
 			let timer = null;
-			const later = () => { clearTimeout(timer); timer = setTimeout(placeWindows, 1000); };
+			const settled = LED_SPAN ? () => restart('LED screens changed') : placeWindows;
+			const later = () => { clearTimeout(timer); timer = setTimeout(settled, 1000); };
 			for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, later);
 		}
 		state.createdAt = Date.now();
