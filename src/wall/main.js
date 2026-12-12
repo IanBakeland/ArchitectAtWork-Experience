@@ -43,6 +43,7 @@ import { createLidar } from '../lidar/lidar.js';
 import { createPresence } from '../lidar/presence.js';
 import { createOps } from '../ops/ops.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
+import { particleCount, toggleFullscreen } from '../shared/page.js';
 
 const canvas = document.querySelector('#wall');
 const message = document.querySelector('#message');
@@ -152,9 +153,7 @@ async function init() {
 	});
 
 	if (mouseOnly) showMessage('Loading photos…');
-	// ?points= must be a positive whole number; anything else falls back to the default.
-	const pointsParam = Math.floor(Number(params.get('points')));
-	const count = pointsParam > 0 ? pointsParam : field.numPoints;
+	const count = particleCount(params);
 	stats.count = count;
 	const engine = await createEngine({ renderer, count });
 	const { library, zones, compositor, particles, reveal, wallCam } = engine;
@@ -275,10 +274,4 @@ async function init() {
 function showMessage(text) {
 	message.textContent = text;
 	message.hidden = !text;
-}
-
-function toggleFullscreen() {
-	if (document.fullscreenElement) document.exitFullscreen();
-	// can be refused (e.g. not started by a key press in some browsers): ignore that
-	else document.documentElement.requestFullscreen().catch(() => {});
 }

@@ -21,6 +21,7 @@ import {
 } from '../shared/config.js';
 import { createEngine } from '../wall/engine.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
+import { particleCount, toggleFullscreen } from '../shared/page.js';
 import { connectPhones } from '../wall/phoneLink.js';
 import { wallRoom } from '../shared/phoneApi.js';
 import { createPortalModel } from './model.js';
@@ -70,10 +71,7 @@ async function init() {
 	zoneConfig.radius = portalConfig.zoneRadius;
 	zoneConfig.drift = portalConfig.zoneDrift;
 	conceptConfig.textHeight = portalConfig.textHeight;
-	const pointsParam = Math.floor(Number(params.get('points')));
-	const engine = await createEngine({
-		renderer, count: pointsParam > 0 ? pointsParam : field.numPoints, zoneSlots: portalConfig.slots,
-	});
+	const engine = await createEngine({ renderer, count: particleCount(params), zoneSlots: portalConfig.slots });
 	showMessage('');
 
 	// the wall image on the LED walls: the whole 6 x 2.5 m wall (see config.portal)
@@ -151,10 +149,7 @@ async function init() {
 	document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 	window.addEventListener('keydown', (e) => {
-		if (e.key.toLowerCase() === 'f') {
-			if (document.fullscreenElement) document.exitFullscreen();
-			else document.documentElement.requestFullscreen().catch(() => {});
-		}
+		if (e.key.toLowerCase() === 'f') toggleFullscreen();
 	});
 
 	function resize() {

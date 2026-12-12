@@ -11,6 +11,7 @@
 import { applyHallway, AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT } from './config.js';
 import { concepts, field, reveal } from '../shared/config.js';
 import { frameDrawn, ready, recover, startWatchdog } from '../shared/watchdog.js';
+import { particleCount, toggleFullscreen } from '../shared/page.js';
 import { createPeople } from './people.js';
 import { createTracking } from './tracking.js';
 import { createSound } from './sound.js';
@@ -21,8 +22,7 @@ const canvas = document.getElementById('gl');
 const ui = { panel: document.getElementById('panel'), stats: document.getElementById('stats'), msg: document.getElementById('msg') };
 const setMsg = (s) => { ui.msg.textContent = s; };
 
-const pointsParam = Math.floor(Number(params.get('points')));
-const count = pointsParam > 0 ? pointsParam : field.numPoints;
+const count = particleCount(params);
 applyHallway({ concepts, reveal }, count);
 const restarts = Number(params.get('restarts')) || 0;
 
@@ -90,10 +90,7 @@ addEventListener('keydown', (e) => {
 	const key = e.key.toLowerCase();
 	if (key === 'd') CFG.debug = !CFG.debug;
 	if (key === 'h') ui.panel.classList.toggle('hidden');
-	if (key === 'f') {
-		if (document.fullscreenElement) document.exitFullscreen();
-		else document.documentElement.requestFullscreen().catch(() => {});
-	}
+	if (key === 'f') toggleFullscreen();
 });
 
 // WebGPU when the GPU really has it, otherwise the WebGL2 field. Older GPUs (an Intel HD 4000 has no
