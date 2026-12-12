@@ -3,6 +3,7 @@
 //   tracking/kinect.js   Windows: the Kinect v2 through its bridge (kinect-bridge/), ws://127.0.0.1:8181
 //   tracking/camera.js   macOS (and anywhere with ?kinect=camera): a webcam + MediaPipe
 //   tracking/sim.js      ?kinect=sim or Shift+K: simulated people, to test without either
+// The LED portal (src/portal/led.js) uses this too, always with ?kinect=camera|sim|off and ?match=2d.
 // Without ?kinect the platform decides: the Kinect on Windows, the webcam elsewhere (macOS has no Kinect SDK,
 // so it never tries one). ?kinect=ws://<ip>:8181 uses another PC's bridge, ?kinect=off no sensor at all
 // (the mouse and the ambient visitor only), ?camera=<part of its name> picks a webcam.
@@ -73,7 +74,9 @@ export function createTracking(params) {
 	function startReal() {
 		if (source.kind === 'kinect') real = import('./tracking/kinect.js').then((m) => m.startKinect(source.url, io));
 		else if (source.kind === 'camera') {
-			real = import('./tracking/camera.js').then((m) => m.startCamera(io, { camera: params.get('camera') ?? '' }));
+			real = import('./tracking/camera.js').then((m) => m.startCamera(io, {
+				camera: params.get('camera') ?? '', twoD: params.get('match') === '2d',
+			}));
 		} else return;
 		real.then((p) => p.send({ cmd: 'preview', on: wantPreview }))
 			.catch((err) => { console.error(err); io.setStatus(`input failed: ${err.message}`); });

@@ -53,3 +53,20 @@ body {
 	font-size: 0.9rem;
 	pointer-events: none;
 }
+
+/* LED mode (?mode=led): the LED screens only, nothing for visitors on top; D draws the debug view */
+.led #info {
+	display: none;
+}
+
+.led #portal,
+.led #portal:active {
+	cursor: none;
+	background: #000;
+}
+
+#debug {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+}

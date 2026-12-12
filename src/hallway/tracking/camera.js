@@ -24,9 +24,11 @@ const RETRY_MS = 3000;    // no camera, or it was unplugged: look again this oft
 const SIZE = { width: 640, height: 480 };
 
 // io = { handle(message), setStatus(status, detail) } from tracking.js. camera = ?camera=: part of a camera's
-// name (or its device id) when several are connected; empty = the system's default camera.
+// name (or its device id) when several are connected; empty = the system's default camera. twoD: match people
+// by their distance in the image instead of across it only (the LED portal, whose camera looks along the
+// tunnel, so people walking one behind the other have the same u; the hallway keeps matching on u).
 // Returns { send(cmd), stop() }; stop() releases the camera and ends the detector.
-export function startCamera(io, { camera = '' } = {}) {
+export function startCamera(io, { camera = '', twoD = false } = {}) {
 	const video = document.createElement('video');
 	video.muted = true;
 	video.playsInline = true;
@@ -101,7 +103,10 @@ export function startCamera(io, { camera = '' } = {}) {
 		for (const [x, y, w, h] of data.boxes) {
 			const u = 1 - (x + w / 2), v = y + h / 2;
 			let best = null, bestD = MATCH;
-			for (const p of people) if (p.on && p.seen !== t && Math.abs(p.u - u) < bestD) { best = p; bestD = Math.abs(p.u - u); }
+			for (const p of people) {
+				const d = twoD ? Math.hypot(p.u - u, p.v - v) : Math.abs(p.u - u);
+				if (p.on && p.seen !== t && d < bestD) { best = p; bestD = d; }
+			}
 			best = best || people.find((p) => !p.on);
 			if (best) { best.on = true; best.u = u; best.v = v; best.seen = t; }
 		}

@@ -173,6 +173,12 @@ export const portal = {
 	textHeight: 0.14,      // concepts.textHeight on the portal (m; the wall: 0.24): neighbours' names
 	                       // do not run into each other
 	imageWidth: 1280,      // pixels across the wall image, times the pixel ratio (max 2)
+	// People walking through (LED mode, src/portal/walkers.js): their wake on both LED walls
+	walk: {
+		y: -0.2,             // m on the wall (0 = middle): the height of the wake, about a body's middle
+		wakeRadius: 0.9,     // m: the spread of a walker's wake (the hallway's; a hand's is 0.45)
+		strength: 1,         // 0..1: the wake at full walking speed
+	},
 };
 
 // Phone filters: every phone gets its own zone on the wall (/project1/filter_zones).

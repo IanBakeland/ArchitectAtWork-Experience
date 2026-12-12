@@ -132,8 +132,10 @@ export function createNetwork({ library, colours, look }) {
 				const h = mats[k] ?? NO_HAND;
 				set(0, k, [h.x, h.y, h.s, h.pid]);
 				set(1, k, [h.age, h.rel, h.tx ?? 0, h.ty ?? 0]);
-				// per touch slot: the wake in sim.wgsl, as strong as the touch
-				set(2, k, [slots[k].vx, slots[k].vy, slots[k].s, WAKE_RADIUS]);
+				// per touch slot: the wake in sim.wgsl, as strong as the touch. The portal's walkers
+				// (src/portal/walkers.js) have strength 0 and a wake of their own: `wind`, `wakeRadius`.
+				const sl = slots[k];
+				set(2, k, [sl.vx, sl.vy, sl.wind ?? sl.s, sl.wakeRadius ?? WAKE_RADIUS]);
 			}
 			bridges.forEach((L, k) => {
 				set(3, k, L.pos);
