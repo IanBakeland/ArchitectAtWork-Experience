@@ -117,7 +117,7 @@ function runLauncher() {
 		if (child) return { ok: false, error: `${EXPERIENCES[state.id].name} is still running` };
 		if (!restart) crashes = [];
 		// the experience's own settings (lidar=fake, kinect=sim…) can be given to the launcher too
-		const pass = process.argv.filter((a) => /^--(room|lidar|sensor|input|kinect|points|webgl|fullscreen)=/.test(a));
+		const pass = process.argv.filter((a) => /^--(room|lidar|sensor|input|kinect|points|webgl|span|fullscreen)=/.test(a));
 		const args = app.isPackaged ? [`--app=${id}`, ...pass] : [LAUNCHER, `--app=${id}`, ...pass];
 		log('info', `starting ${id}${restart ? ` (restart ${crashes.length})` : ''}`);
 		tail = [];

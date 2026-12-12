@@ -73,7 +73,29 @@ the panel and the simulator (localStorage `touchwall_hallway_state`, saved every
 | `kinect` | `""` (default): by platform, as the page. Windows: the app starts `KinectBridge.exe`, restarts it when it stops, and uses one that already listens on 8181 instead of starting a second; macOS: the webcam (macOS asks for the camera once). `"camera"`, `"sim"`, `"off"`, or `ws://<ip>:8181` for a bridge on another PC |
 | `points` | particles, 0 = 400 000 |
 | `webgl` | `true` = the WebGL2 field |
+| `span` | `true` = one borderless window across every display instead of full screen: two TVs side by side as one wall (below) |
 | `fullscreen` | start full screen |
+
+**Two TVs side by side as one wall.** Full screen covers one display. Either let the graphics card
+join the TVs into one large display (NVIDIA Mosaic, AMD Eyefinity: Windows then sees one 3840 × 1080
+screen and nothing needs to be set), or set `"span": true` in the hallway's `settings.json`, which
+works with an ordinary extended desktop:
+
+- The app opens one borderless window over every display, above the taskbar and the menu bar, and
+  follows a TV that is switched off and on again. F11 and the page's **F** do nothing in this mode.
+- The page draws one wall across both: the same width (6 m of field), lower in proportion. Tested at
+  3840 × 1080 (57 fps on an M-series Mac); two 4K TVs are four times the pixels, so on a modest GPU set
+  them to 1080p or lower `points`.
+- Use two identical TVs at the same resolution and scaling, aligned at the top in the display
+  settings: the window covers the rectangle around all displays, and a gap there stays black.
+- **macOS:** switch off *Displays have separate Spaces* (System Settings → Desktop & Dock), then log
+  out and in; otherwise macOS keeps the window on one display (the app's log warns about it). The
+  camera is asked for before the window opens, as its prompt would be hidden under it.
+- `CFG.kinect.width` = the width of floor in front of both TVs, so a person stands where their material forms.
+- The bezel runs through the middle of the image: a material that forms there is split by it.
+
+Not tested on two physical displays (only the window and the page on one display, and the wide
+image at 3840 × 1080 in a browser).
 
 On top of the wall's watchdog the hallway app falls back on its own: after a failed WebGPU start to
 the WebGL2 field, after two GPU failures in a row to 150 000 particles. Sound starts without a click.

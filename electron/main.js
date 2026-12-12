@@ -13,8 +13,8 @@
 //   - keeps the screen awake, starts full screen, allows one instance only
 // Ported from WindowsKinectProjects (WallDemoKinect/main.js), same watchdog design.
 
-import { app, BrowserWindow, ipcMain, powerSaveBlocker, session, systemPreferences } from 'electron';
-import { spawn } from 'node:child_process';
+import { app, BrowserWindow, ipcMain, powerSaveBlocker, screen, session, systemPreferences } from 'electron';
+import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -76,12 +76,13 @@ function log(level, msg, meta) {
 //             macOS: the webcam), "camera", "sim", "off", or ws://<ip>:8181 (start-bridge-for-other-computer.bat)
 // points      hallway only: particles, 0 = the wall's 400 000 (a slow GPU: 250000)
 // webgl       hallway only: true = the WebGL2 field even where WebGPU works
+// span        hallway only: true = one window across every display (two TVs side by side), not full screen
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
 	wall: { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true },
 	portal: { room: '', fullscreen: true },
-	hallway: { kinect: '', points: 0, webgl: false, fullscreen: true },
+	hallway: { kinect: '', points: 0, webgl: false, span: false, fullscreen: true },
 }[MODE];
 function readSettings() {
 	let saved = {};
@@ -96,6 +97,7 @@ function readSettings() {
 	s.fullscreen = s.fullscreen === true || s.fullscreen === 'true';
 	if (MODE === 'hallway') {
 		s.webgl = s.webgl === true || s.webgl === 'true';
+		s.span = s.span === true || s.span === 'true';
 		s.points = Math.max(0, Math.floor(Number(s.points)) || 0);
 	}
 	return s;
@@ -225,11 +227,34 @@ function spawnKinectBridge() {
 	app.on('before-quit', () => child.kill());
 }
 
+// ─── Hallway: one window across all displays (span) ───────────────────────────────────────────
+// Full screen covers one display. For two TVs side by side as one wall (extended desktop, no NVIDIA
+// Mosaic / AMD Eyefinity) the window is borderless over the bounding box of every display and stays
+// above the taskbar and the menu bar. The page draws one wall at that aspect (src/hallway/webgpu.js).
+// macOS clips a window to one display while "Displays have separate Spaces" is on (System Settings,
+// Desktop & Dock): checked at start, a warning in the log.
+const SPAN = MODE === 'hallway' && settings.span;
+function spanBounds() {
+	const all = screen.getAllDisplays().map((d) => d.bounds);
+	const x = Math.min(...all.map((b) => b.x)), y = Math.min(...all.map((b) => b.y));
+	const right = Math.max(...all.map((b) => b.x + b.width)), bottom = Math.max(...all.map((b) => b.y + b.height));
+	return { x, y, width: right - x, height: bottom - y };
+}
+function checkSpaces() {
+	if (process.platform !== 'darwin') return;
+	execFile('defaults', ['read', 'com.apple.spaces', 'spans-displays'], (_err, out) => {
+		if (String(out).trim() === '1') return;
+		log('warn', 'span: macOS "Displays have separate Spaces" is on, so the hallway covers one display only. '
+			+ 'Switch it off (System Settings, Desktop & Dock), then log out and in.');
+	});
+}
+
 // ─── Windows and the seamless swap (watchdog layer 3) ─────────────────────────────────────────
 function createWindow({ show, bounds, fullscreen }) {
 	const win = new BrowserWindow({
-		...(bounds ?? { width: 1440, height: 900 }),
-		fullscreen,
+		...(SPAN ? spanBounds() : (bounds ?? { width: 1440, height: 900 })),
+		fullscreen: SPAN ? false : fullscreen,
+		...(SPAN && { frame: false, enableLargerThanScreen: true, resizable: false, movable: false, hasShadow: false }),
 		show,
 		backgroundColor: '#000000', // the wall is black: no white flash while a window loads
 		autoHideMenuBar: true,
@@ -242,6 +267,10 @@ function createWindow({ show, bounds, fullscreen }) {
 			backgroundThrottling: false, // a covered or unfocused window keeps drawing
 		},
 	});
+	if (SPAN) {
+		win.setAlwaysOnTop(true, 'screen-saver'); // above the taskbar and the menu bar
+		win.setBounds(spanBounds()); // some systems fit a new window to one display first
+	}
 	// The page never opens other windows or leaves the app's own origin.
 	win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 	win.webContents.on('will-navigate', (e, url) => {
@@ -262,7 +291,7 @@ function createWindow({ show, bounds, fullscreen }) {
 	// F11 toggles full screen everywhere (F is the page's own key); Escape leaves it
 	win.webContents.on('before-input-event', (e, input) => {
 		if (input.type !== 'keyDown') return;
-		if (input.key === 'F11') {
+		if (input.key === 'F11' && !SPAN) {
 			win.setFullScreen(!win.isFullScreen());
 			e.preventDefault();
 		}
@@ -358,11 +387,15 @@ if (!app.requestSingleInstanceLock()) {
 		// (?kinect=camera, and by default everywhere but Windows: src/hallway/tracking.js)
 		const webcam = settings.kinect === 'camera' || (settings.kinect === '' && process.platform !== 'win32');
 		const camera = MODE === 'hallway' && webcam;
-		const allowed = (permission) => permission === 'fullscreen' || (camera && permission === 'media');
+		// span: no HTML full screen either (the page's F key), it would shrink the window to one display
+		const allowed = (permission) => (permission === 'fullscreen' && !SPAN) || (camera && permission === 'media');
 		session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed(permission)));
 		session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed(permission));
 		// macOS asks once per app before any page may use the camera
-		if (camera && process.platform === 'darwin') systemPreferences.askForMediaAccess('camera').catch(() => {});
+		if (camera && process.platform === 'darwin') {
+			const asked = systemPreferences.askForMediaAccess('camera').catch(() => {});
+			if (SPAN) await asked; // its prompt would sit under a window that stays above everything
+		}
 		const blocker = powerSaveBlocker.start('prevent-display-sleep');
 		app.on('before-quit', () => powerSaveBlocker.stop(blocker));
 
@@ -370,6 +403,13 @@ if (!app.requestSingleInstanceLock()) {
 		log('info', `${APP.name} ${app.getVersion()} started`, { settings: SETTINGS_FILE });
 		startKinectBridge();
 		active = createWindow({ show: true, fullscreen: settings.fullscreen });
+		if (SPAN) {
+			checkSpaces();
+			// a TV switched on or off, or another resolution: cover the displays there are now
+			const fit = () => [active, replacement].forEach((w) => w && !w.isDestroyed() && w.setBounds(spanBounds()));
+			for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, fit);
+			log('info', 'span: one window across all displays', spanBounds());
+		}
 		state.createdAt = Date.now();
 		watch();
 	});
