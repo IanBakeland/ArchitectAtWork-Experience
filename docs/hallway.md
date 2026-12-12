@@ -181,6 +181,12 @@ score 0.4 are dropped (`detector.worker.js`); a person keeps their slot while th
   `hallway.CFG.kinect.width = 4`.
 - Unplugged sensor, missing runtime or a crashed bridge: the panel says so, the particles keep moving,
   the mouse keeps working, and replugging needs no restart.
+- **No Kinect runtime** (the Kinect for Windows Runtime / SDK 2.0 not installed): the panel shows
+  *Kinect runtime missing · webcam in 10 s*, then the hallway uses the webcam + MediaPipe instead (the
+  `camera` setting, else the default camera) and the panel says *(no Kinect runtime)*. Both steps are in
+  `watchdog.log`. Install the runtime and restart the hallway to use the Kinect again. With several
+  hallways, the Kinect one then takes the default camera: give it `camera` in its settings if that is
+  another hallway's webcam.
 
 ### Bridge messages
 

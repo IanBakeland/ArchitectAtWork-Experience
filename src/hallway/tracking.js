@@ -12,8 +12,12 @@
 // the sensor's clock), fresh(now), ir (debug image), status. The real providers load only when chosen:
 // MediaPipe (~22 MB) is never fetched on Windows, the Kinect client never on macOS. While the simulator runs, the
 // real provider is stopped: no camera or detector works for nothing.
+// The bridge runs but Microsoft's Kinect runtime is not installed: a warning, and after FALLBACK_MS the
+// webcam + MediaPipe instead, so a hallway set up for the Kinect still sees people.
 
 import { startSim } from './tracking/sim.js';
+
+const FALLBACK_MS = 10000;
 
 // ?kinect= and the platform -> { kind: 'kinect' | 'camera' | 'sim' | 'off', url }. Pure, for the tests.
 export function pickSource(param, platform) {
@@ -33,15 +37,18 @@ export function createTracking(params) {
 		ir: null,            // { w, h, data: Uint8Array } infrared brightness per pixel, only while the debug view asks
 		lastFrame: 0, fps: 0,
 		sim: false,
+		fallbackAt: 0,       // performance.now() when the webcam takes over from a Kinect without its runtime
+		fellBack: null,      // why the webcam is used instead of the Kinect
 	};
 	let frames = 0, fpsT = performance.now(), wantPreview = false;
 	let real = null;       // Promise of the platform's provider { send, stop }, null while stopped
 	let simulator = null;
-	const source = pickSource(params.get('kinect'), navigator.userAgentData?.platform ?? navigator.platform);
+	let source = pickSource(params.get('kinect'), navigator.userAgentData?.platform ?? navigator.platform);
 
 	function handle(m) {
 		if (m.type === 'hello') {
 			k.available = !!m.available; k.error = m.error || null;
+			if (k.error && source.kind === 'kinect' && !k.fallbackAt) fallBack();
 		} else if (m.type === 'frame') {
 			k.available = m.available !== false;
 			k.bodies = m.bodies || [];
@@ -70,6 +77,22 @@ export function createTracking(params) {
 		} else return;
 		real.then((p) => p.send({ cmd: 'preview', on: wantPreview }))
 			.catch((err) => { console.error(err); io.setStatus(`input failed: ${err.message}`); });
+	}
+	// in the console, and in the app's log (watchdog.log) when it runs in the desktop app
+	const warn = (message) => { console.warn(message); window.touchwallApp?.log('warn', message); };
+	function fallBack() {
+		warn(`${k.error} The webcam takes over in ${FALLBACK_MS / 1000} s.`);
+		k.fallbackAt = performance.now() + FALLBACK_MS;
+		setTimeout(() => {
+			if (source.kind !== 'kinect' || !k.error) return; // the runtime came back
+			warn('No Kinect runtime: using the webcam + MediaPipe');
+			k.fellBack = 'no Kinect runtime';
+			const simulating = k.sim;
+			if (!simulating) stopReal();
+			source = { kind: 'camera' };
+			k.error = null;
+			if (!simulating) startReal();
+		}, FALLBACK_MS);
 	}
 	function stopReal() {
 		real?.then((p) => p.stop(), () => {});

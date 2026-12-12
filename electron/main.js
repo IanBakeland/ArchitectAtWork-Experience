@@ -427,7 +427,9 @@ if (!app.requestSingleInstanceLock()) {
 	app.whenReady().then(async () => {
 		// no camera, microphone, location…: only full screen, and the camera for the hallway's webcam
 		// (?kinect=camera, and by default everywhere but Windows: src/hallway/tracking.js)
-		const webcam = settings.kinect === 'camera' || (settings.kinect === '' && process.platform !== 'win32');
+		// the Kinect ("" on Windows, ws://…) too: the page falls back to the webcam when the Kinect runtime
+		// is missing (tracking.js). Nothing asks for the camera unless that happens.
+		const webcam = settings.kinect !== 'sim' && settings.kinect !== 'off';
 		const camera = MODE === 'hallway' && webcam;
 		// span: no HTML full screen either (the page's F key), it would shrink the window to one display
 		const allowed = (permission) => (permission === 'fullscreen' && !SPAN) || (camera && permission === 'media');

@@ -194,9 +194,15 @@ async function init() {
 // ─── Info panel ─────────────────────────────────────────────────────────────
 function inputStatus() {
 	if (tracking.sim) return 'simulator';
-	if (tracking.error) return 'Kinect runtime missing';
+	if (tracking.error) {
+		const wait = Math.max(0, Math.ceil((tracking.fallbackAt - performance.now()) / 1000));
+		return `Kinect runtime missing · webcam in ${wait} s`;
+	}
 	const camera = tracking.status === 'camera';
-	if (tracking.fresh(performance.now())) return `${camera ? `webcam ${tracking.detail} · ` : ''}${tracking.fps.toFixed(0)} fps`;
+	const why = tracking.fellBack ? ` (${tracking.fellBack})` : '';
+	if (tracking.fresh(performance.now())) {
+		return `${camera ? `webcam ${tracking.detail}${why} · ` : ''}${tracking.fps.toFixed(0)} fps`;
+	}
 	if (tracking.status === 'connected') return tracking.available ? 'Kinect · nobody in view' : 'bridge ok · no Kinect plugged in';
 	if (tracking.status === 'connecting') return 'connecting to the Kinect bridge…';
 	return tracking.status;
