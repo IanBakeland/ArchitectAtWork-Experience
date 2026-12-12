@@ -416,7 +416,7 @@ Every start, restart and its reason is written to `logs/watchdog.log` in the app
 
 | Key | | |
 |---|---|---|
-| `room` | `""` | the fixed room code of a printed QR code (§8). Empty: the app makes a code and keeps it. Codes are never built into the app, because the release is public. |
+| `room` | `""` | the room code of a printed QR code (§8). Empty: the code built into the app (the release has the printed QR codes' rooms built in; a build of your own the ones in `.env.local`), else a code the app makes and keeps. Set it only to use other prints. |
 | `lidar` | `""` | wall only: `""` find the lidar, `"fake"` the simulated wall, `"off"`, or a port (`/dev/cu.usbserial-110`, `COM3`) |
 | `sensor` | `""` | wall only, the ESP32 distance sensor (§1): `""` find it, `"off"`, or a port |
 | `input` | `"lidar"` | wall only: `"mouse"` uses the mouse instead (no setup screens) |
@@ -459,8 +459,12 @@ npm run dist:portal
 npm run dist:hallway   # Windows with the Kinect: kinect-bridge\build.bat first (docs/hallway.md)
 ```
 
-A build on your own computer takes the room codes from `.env.local` (§8); keep such a build to
-yourself. The release on GitHub is built without them.
+**The printed QR codes work out of the box.** The release on GitHub has their room codes built in: the
+repository secrets `VITE_WALL_ROOM` and `VITE_PORTAL_ROOM` (Settings → Secrets and variables → Actions),
+the same codes as in `.env.local`. They are not in the repository, but anyone with the installer could
+read them from it, as anyone at the event can from the printed QR code itself; if one is misused, pick a
+new code, print new QR codes, update the secret and make a new release. A release is refused when a
+secret is missing. A build on your own computer takes the codes from `.env.local` (§8).
 
 On a Mac whose Desktop syncs with iCloud, signing fails inside the synced folder (iCloud adds
 Finder attributes that `codesign` refuses): build with `-- -c.directories.output=/tmp/touchwall-release`.
@@ -635,6 +639,8 @@ that never changes:
    `https://ianbakeland.com/AAW_QR_Site/?room=<your code>`), read from `.env` and
    `.env.local` like the wall. `npm run qr-pdf -- other.pdf` writes it elsewhere.
 4. **Print it** and scan it once with a phone to check the wall reacts.
+5. **For the desktop app:** put the same code in the repository secret `VITE_WALL_ROOM` (and the portal's in
+   `VITE_PORTAL_ROOM`) and make a new release (§5a): the installed app then uses it without any set-up.
 
 Keep in mind:
 
@@ -902,7 +908,7 @@ docs/              screenshots, mounting diagram, hallway.md
 | Windows: `'LIDAR' is not recognized` | cmd and PowerShell set variables differently (§3a, *Windows setup*). |
 | Page reloads by itself | Running `npm run dev` while files change. Use `npm start` at the event. |
 | `npm run qr-pdf` says to set the variables | `VITE_WALL_ROOM` is missing from `.env.local` (§8, *The printed QR code*). |
-| Phones open the printed QR code but the wall does not react | The wall runs with another room code: `.env.local` is missing on this computer, `VITE_WALL_ROOM` differs from the print, the wall was not restarted after the change, or the wall's URL has `?room=` (§8, *A printed QR code*). |
+| Phones open the printed QR code but the wall does not react | The wall runs with another room code: a `room` in the app's `settings.json` that differs from the print, a release made before the secrets changed, `.env.local` is missing on this computer (`npm start`), `VITE_WALL_ROOM` differs from the print, the wall was not restarted after the change, or the wall's URL has `?room=` (§8, *A printed QR code*). |
 
 **Physical limits** (from the LiDAR's single scan plane):
 

@@ -4,8 +4,9 @@
 #   npm version 1.0.0 --no-git-tag-version   (sets package.json), commit, then
 #   git tag v1.0.0 && git push origin v1.0.0
 # Each app is built on its own operating system (electron-builder: native modules and installers
-# are built per platform). No room codes are built in: the release is public, the app reads its
-# room from its settings file. The apps are not code signed (see README).
+# are built per platform). The room codes of the printed QR codes are built in (repository secrets
+# VITE_WALL_ROOM and VITE_PORTAL_ROOM), so phones connect without any set-up; settings.json can still
+# override them. The apps are not code signed (see README).
 name: Release desktop apps
 
 on:
@@ -51,7 +52,21 @@ jobs:
           $env:KINECTSDK20_DIR = $sdk
           cmd /c "kinect-bridge\build.bat < NUL"
           if (-not (Test-Path kinect-bridge\bin\KinectBridge.exe)) { throw 'KinectBridge.exe was not built' }
+      # The printed QR codes' rooms, built in (README §8). Not in the repository: only the installers carry
+      # them. Missing or malformed (the Worker takes 8-64 of A-Z a-z 0-9 _ -): no release.
+      - name: Check the room codes
+        shell: bash
+        env:
+          VITE_WALL_ROOM: ${{ secrets.VITE_WALL_ROOM }}
+          VITE_PORTAL_ROOM: ${{ secrets.VITE_PORTAL_ROOM }}
+        run: |
+          for name in VITE_WALL_ROOM VITE_PORTAL_ROOM; do
+            [[ "${!name}" =~ ^[A-Za-z0-9_-]{8,64}$ ]] || { echo "::error::secret $name is missing or not a room code"; exit 1; }
+          done
       - run: npm run dist:${{ matrix.app }}
+        env:
+          VITE_WALL_ROOM: ${{ secrets.VITE_WALL_ROOM }}
+          VITE_PORTAL_ROOM: ${{ secrets.VITE_PORTAL_ROOM }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.app }}-${{ matrix.os }}

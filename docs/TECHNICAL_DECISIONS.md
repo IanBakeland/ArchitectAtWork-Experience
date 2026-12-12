@@ -24,6 +24,7 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
 | 10 | WebGL2 fallback for the hallway only | 01, 04 |
 | 11 | Cleanup 2026-12: small verified changes, no restructuring | 02 |
 | 12 | The real LED portal: one image over two screens, a wake from a webcam | 01, 04, 02 |
+| 13 | The printed QR codes' rooms built into the release | 02 |
 
 ---
 
@@ -191,4 +192,20 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
   set-up lists screens and cameras, refuses one screen twice, **Demo** starts the 3D view, **Start** runs LED mode
   with the saved set-up and falls back to the split main display when screen 2 is missing.
   **Not tested:** two real LED displays, a real person walking through under a real webcam, Windows.
+
+## 13. The printed QR codes' rooms built into the release
+
+- **Challenge:** the app is handed to Architect@Work; their staff install the release and expect the printed QR
+  codes to work. Asking them to edit `settings.json` is not realistic.
+- **Original:** no room codes in the release (it is public); each computer set `room` in `settings.json`.
+- **Alternatives:** committing the codes in `.env` (public in the source and its history); a private build passed
+  around by hand (no release, no CI check); a room field in the launcher (still a step for the user).
+- **Chosen:** repository secrets `VITE_WALL_ROOM` and `VITE_PORTAL_ROOM`, passed to the release build only
+  (`release.yml`; never to the Pages demo, which would otherwise join the event's rooms). A step refuses the release
+  when one is missing or not a valid room (the Worker's pattern). `settings.json` `room` still overrides.
+- **Limits:** the codes are readable by anyone who unpacks the installer, as by anyone who scans the printed QR code;
+  phones can steer only the particle wall's materials. Changing a code means a new print and a new release.
+- **Tested (2026-12-12):** a local `vite build` with the two variables in the environment builds them into the wall's
+  and the portal's scripts (and a normal build does not keep them); the codes in `.env.local` match the pattern.
+  The GitHub release run is checked after the secrets are set.
 

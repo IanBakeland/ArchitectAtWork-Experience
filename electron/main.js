@@ -77,7 +77,8 @@ function log(level, msg, meta) {
 }
 
 // ─── Settings: settings.json in the user folder, created on the first start ─────────────────────
-// room        the fixed room code of a printed QR code; empty = the page makes one and keeps it.
+// room        the room code of a printed QR code; empty = the one built in (the release: the printed codes,
+//             repository secrets), else the page makes one and keeps it.
 //             Never in the build: the release is public (README, Phones online).
 // lidar       wall only: "" auto-detect, "fake", "off", or a serial port (/dev/cu.usbserial-…, COM3)
 // sensor      wall only, the ESP32 distance sensor: "" auto-detect, "off", or a serial port

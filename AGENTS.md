@@ -215,7 +215,9 @@ about Windows:
 - No AI co-author or attribution lines.
 - Never amend, rebase or force-push pushed commits. Never commit `node_modules/`, `dist/`,
   `.env.local`, `bridge/calibration.json`, `.claude/settings.local.json`, `release/`. Room codes
-  are never built into a release (public): the desktop apps read them from `settings.json`. The committed `.env`
+  are never in the repository: the release gets them from the repository secrets `VITE_WALL_ROOM` /
+  `VITE_PORTAL_ROOM` (`release.yml`, at the user's request, so the printed QR codes work without set-up),
+  never the Pages build; `settings.json` `room` overrides them. The committed `.env`
   holds only public addresses (phones online by default); secrets never go there.
 
 ## 9. Pitfalls
