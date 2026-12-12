@@ -54,7 +54,7 @@ function runLauncher() {
 		portal: {
 			name: 'Portal',
 			app: 'TouchWall LED Portal',
-			text: 'The LED portal. The material web on the tunnel walls, steered by phones.',
+			text: 'The LED portal. The material web on the tunnel walls, steered by phones and by passing by.',
 			input: 'Phones',
 		},
 		hallway: {
