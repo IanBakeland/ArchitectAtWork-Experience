@@ -5,7 +5,7 @@
 //   gather 0..1  standing still for a moment: the material under them assembles into a shape
 // While nobody is there, slot AMBIENT_SLOT is an invisible visitor who now and then stands still at a random
 // spot for a while, so the wall forms a material by itself and dissolves it again, calmly.
-// Pure logic, no DOM or three.js, so test/people.test.mjs runs it in Node.
+// Pure logic, no DOM or three.js, so test/hallway.test.js runs it in Node.
 import { AMBIENT_SLOT, MAX_PEOPLE } from './config.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

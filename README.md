@@ -460,7 +460,7 @@ it contains all three experiences. The separate apps of §5a are no longer relea
 build them with `npm run dist:wall` / `dist:portal` / `dist:hallway` if one is needed. On Windows it first builds `KinectBridge.exe` with `kinect-bridge\build.bat`,
 against `Microsoft.Kinect.dll` from Microsoft's NuGet package *Microsoft.Kinect* 2.0.1410.19000 (pinned
 by hash; the Kinect for Windows SDK 2.0 licence applies) instead of an installed SDK. The PC that runs
-the hallway still needs the Kinect for Windows runtime 2.0 (README of `kinect-bridge/`, docs/hallway.md).
+the hallway still needs the Kinect for Windows runtime 2.0 (docs/hallway.md, *Kinect*).
 
 
 ## 6. Calibrating the wall
