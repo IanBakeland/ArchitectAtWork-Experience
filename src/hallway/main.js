@@ -5,7 +5,8 @@
 //      three.js build, so only the chosen one is fetched
 //   -> sound.js, overlay.js (debug view), the shared watchdog
 // URL: ?kinect=sim | camera | off | ws://host:8181 (default: the Kinect on Windows, else the webcam) ·
-// ?camera=<part of its name> · ?points=N · ?gl=webgl (force the WebGL2 field) · ?debug
+// ?camera=<part of its name> · ?audio=<part of a sound output's name> · ?points=N ·
+// ?gl=webgl (force the WebGL2 field) · ?debug
 
 import { applyHallway, AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT } from './config.js';
 import { concepts, field, reveal } from '../shared/config.js';
@@ -128,7 +129,7 @@ async function init() {
 				canvas, count, onDeviceLost: (info) => recover(`webgl-device-lost: ${info.message}`),
 			})),
 		// the wall runs without sound rather than not at all
-		createSound().catch((err) => { console.warn('No sound:', err); return null; }),
+		createSound({ output: params.get('audio') ?? '' }).catch((err) => { console.warn('No sound:', err); return null; }),
 	]);
 	sound = loadedSound;
 	setMsg('');

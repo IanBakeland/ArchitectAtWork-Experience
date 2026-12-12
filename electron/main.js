@@ -34,7 +34,16 @@ const APPS = {
 };
 const wanted = arg('app') ?? pkg.touchwallApp;
 const MODE = Object.hasOwn(APPS, wanted ?? '') ? wanted : 'wall';
-const APP = APPS[MODE];
+// The hallway can run more than once on one PC (a TV per room, the launcher starts them): --instance=2…
+// gets its own name, so its own user folder (settings, logs, the page's storage), single-instance lock,
+// watchdog and port. 1 is the hallway as it always was.
+const INSTANCE = MODE === 'hallway' ? Math.min(9, Math.max(1, Math.floor(Number(arg('instance'))) || 1)) : 1;
+const APP = INSTANCE === 1 ? APPS[MODE] : {
+	...APPS.hallway,
+	name: `${APPS.hallway.name} ${INSTANCE}`,
+	port: APPS.hallway.port + 10 * (INSTANCE - 1),
+	title: `${APPS.hallway.title} ${INSTANCE}`,
+};
 
 // Its own user folder (settings, calibration, logs, the page's localStorage), also with `electron .`
 app.setName(APP.name);
@@ -77,12 +86,15 @@ function log(level, msg, meta) {
 // points      hallway only: particles, 0 = the wall's 400 000 (a slow GPU: 250000)
 // webgl       hallway only: true = the WebGL2 field even where WebGPU works
 // span        hallway only: true = one window across every display (two TVs side by side), not full screen
+// camera      hallway only: the webcam to use, part of its name ("" the system's default)
+// display     hallway only: the screen, 1, 2… from left to right (0 = the main display)
+// audio       hallway only: the sound output, part of its name, e.g. the HDMI of the TV ("" the default)
 // fullscreen  start full screen (F toggles it)
 const SETTINGS_FILE = join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = {
 	wall: { room: '', lidar: '', sensor: '', input: 'lidar', fullscreen: true },
 	portal: { room: '', fullscreen: true },
-	hallway: { kinect: '', points: 0, webgl: false, span: false, fullscreen: true },
+	hallway: { kinect: '', camera: '', display: 0, audio: '', points: 0, webgl: false, span: false, fullscreen: true },
 }[MODE];
 function readSettings() {
 	let saved = {};
@@ -98,6 +110,9 @@ function readSettings() {
 	if (MODE === 'hallway') {
 		s.webgl = s.webgl === true || s.webgl === 'true';
 		s.span = s.span === true || s.span === 'true';
+		s.display = Math.max(0, Math.floor(Number(s.display)) || 0);
+		s.camera = String(s.camera ?? '');
+		s.audio = String(s.audio ?? '');
 		s.points = Math.max(0, Math.floor(Number(s.points)) || 0);
 	}
 	return s;
@@ -167,6 +182,8 @@ function pageUrl() {
 	if (MODE === 'hallway') {
 		// empty: the page picks by platform (src/hallway/tracking.js), the same ws://127.0.0.1:8181 on Windows
 		if (settings.kinect) q.set('kinect', settings.kinect);
+		if (settings.camera) q.set('camera', settings.camera);
+		if (settings.audio) q.set('audio', settings.audio);
 		if (gpu.points) q.set('points', String(gpu.points));
 		if (gpu.webgl) q.set('gl', 'webgl');
 	}
@@ -240,6 +257,31 @@ function spanBounds() {
 	const right = Math.max(...all.map((b) => b.x + b.width)), bottom = Math.max(...all.map((b) => b.y + b.height));
 	return { x, y, width: right - x, height: bottom - y };
 }
+// settings.display: the window's screen, 1, 2… from left to right (then top to bottom). Not connected
+// (a TV switched off): the main display, until it is back (placeWindows).
+function displayBounds() {
+	if (MODE !== 'hallway' || !settings.display) return null;
+	const displays = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+	const d = displays[settings.display - 1];
+	if (!d) log('warn', `display ${settings.display} is not connected (${displays.length} are), using the main display`);
+	return d?.workArea ?? null;
+}
+// a display came, went or changed: back onto the right one (span: across all of them)
+function placeWindows() {
+	const bounds = SPAN ? spanBounds() : displayBounds();
+	if (!bounds) return;
+	for (const w of [active, replacement]) {
+		if (!w || w.isDestroyed()) continue;
+		if (SPAN) {
+			w.setBounds(bounds);
+			continue;
+		}
+		const full = w.isFullScreen();
+		if (full) w.setFullScreen(false);
+		w.setBounds(bounds);
+		if (full) w.setFullScreen(true);
+	}
+}
 function checkSpaces() {
 	if (process.platform !== 'darwin') return;
 	execFile('defaults', ['read', 'com.apple.spaces', 'spans-displays'], (_err, out) => {
@@ -252,7 +294,7 @@ function checkSpaces() {
 // ─── Windows and the seamless swap (watchdog layer 3) ─────────────────────────────────────────
 function createWindow({ show, bounds, fullscreen }) {
 	const win = new BrowserWindow({
-		...(SPAN ? spanBounds() : (bounds ?? { width: 1440, height: 900 })),
+		...(SPAN ? spanBounds() : (bounds ?? displayBounds() ?? { width: 1440, height: 900 })),
 		fullscreen: SPAN ? false : fullscreen,
 		...(SPAN && { frame: false, enableLargerThanScreen: true, resizable: false, movable: false, hasShadow: false }),
 		show,
@@ -389,8 +431,10 @@ if (!app.requestSingleInstanceLock()) {
 		const camera = MODE === 'hallway' && webcam;
 		// span: no HTML full screen either (the page's F key), it would shrink the window to one display
 		const allowed = (permission) => (permission === 'fullscreen' && !SPAN) || (camera && permission === 'media');
+		// the sound output is found by its name, which a page only sees with a media *check*; no camera opens
+		const checked = (permission) => allowed(permission) || (MODE === 'hallway' && settings.audio && permission === 'media');
 		session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(allowed(permission)));
-		session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed(permission));
+		session.defaultSession.setPermissionCheckHandler((_wc, permission) => !!checked(permission));
 		// macOS asks once per app before any page may use the camera
 		if (camera && process.platform === 'darwin') {
 			const asked = systemPreferences.askForMediaAccess('camera').catch(() => {});
@@ -405,10 +449,13 @@ if (!app.requestSingleInstanceLock()) {
 		active = createWindow({ show: true, fullscreen: settings.fullscreen });
 		if (SPAN) {
 			checkSpaces();
-			// a TV switched on or off, or another resolution: cover the displays there are now
-			const fit = () => [active, replacement].forEach((w) => w && !w.isDestroyed() && w.setBounds(spanBounds()));
-			for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, fit);
 			log('info', 'span: one window across all displays', spanBounds());
+		}
+		if (SPAN || (MODE === 'hallway' && settings.display)) {
+			// a TV switched on or off, or another resolution; once the displays have settled
+			let timer = null;
+			const later = () => { clearTimeout(timer); timer = setTimeout(placeWindows, 1000); };
+			for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, later);
 		}
 		state.createdAt = Date.now();
 		watch();

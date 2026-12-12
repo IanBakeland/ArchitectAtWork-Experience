@@ -54,7 +54,8 @@ function setPos(pan, x, y, z, t) {
 
 // Loads ../sound.json. Nothing plays until start(): browsers only allow audio after a click or key press (Electron
 // allows it at once, see main.js).
-export async function createSound() {
+// output: part of a sound output's name (?audio=, e.g. the HDMI of this hallway's TV); "" = the default.
+export async function createSound({ output = '' } = {}) {
 	const res = await fetch('hallway/sound.json'); // public/: tuned on site without a new build
 	if (!res.ok) throw new Error(`could not load sound.json (${res.status})`);
 	const p = await res.json();
@@ -66,6 +67,7 @@ export async function createSound() {
 
 	function build() {
 		ctx = new AudioContext();
+		if (output) route(ctx, output);
 		const comp = ctx.createDynamicsCompressor();
 		comp.connect(ctx.destination);
 		const master = new GainNode(ctx, { gain: 0 });
@@ -191,4 +193,17 @@ export async function createSound() {
 			g.padFilter.frequency.setTargetAtTime(p.filterFreq + Math.min(1, activity / 2) * p.memoryBright, t, 2);
 		},
 	};
+}
+
+// Sends the sound to the output whose name contains `name` (a second hallway's TV in another room). The
+// names need the app's media check (electron/main.js); none matches: the default output, with a warning.
+async function route(ctx, name) {
+	const want = name.toLowerCase();
+	const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+	const match = outputs.find((d) => d.label.toLowerCase().includes(want));
+	if (!match) {
+		console.warn(`no sound output matches "${name}" (${outputs.map((d) => d.label).join(', ')}): the default`);
+		return;
+	}
+	await ctx.setSinkId(match.deviceId).catch((err) => console.warn(`sound output "${match.label}":`, err.message));
 }
