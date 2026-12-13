@@ -10,7 +10,7 @@ import { createMaterials, matchPid, shapeSize } from '../wall/materials.js';
 import { createLinks } from '../wall/links.js';
 import { CFG } from './config.js';
 
-const ROWS = 7; // as src/wall/network.js: words.wgsl reads rows 5 and 6 (here always 0)
+const ROWS = 9; // as src/wall/network.js: words.wgsl and tags.wgsl read rows 5..8 (here always 0)
 const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
 
 // library, colours, look: as src/wall/network.js (engine.js passes them)

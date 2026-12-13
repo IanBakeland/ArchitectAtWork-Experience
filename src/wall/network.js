@@ -16,6 +16,9 @@
 //   row 4  link k = (strength, 0, 0, 0)                       uLinkB
 //   row 5  word k = (x, y, angle, bend)                       uWA (glsl_words)
 //   row 6  word k = (alpha, concept id, length (m), own)      uWB
+//   row 7  word k = (x, y, angle, fade) of its name tags       tags.wgsl (not in TD)
+//   row 8  word k = (layer, width, layer, width) of the two tags: tag texture layer and width
+//          in tag heights, negative when they sit left of the photo (they reach left from x)
 // The call to touch's instruction (invite.js) is HTML on top (overlay.js); here the other
 // words only make room for it.
 
@@ -26,7 +29,7 @@ import { createLinks } from './links.js';
 import { createWords } from './words.js';
 
 const WIDTH = MAX_TOUCHES;
-const ROWS = 7;
+const ROWS = 9;
 const NO_HAND = { x: 0, y: 0, s: 0, pid: -1, age: 0, rel: 0 };
 const PUSH_RIM = 1.45;  // the call to touch's ragged rim reaches out to this x its radius (particles.wgsl)
 const PUSH_EASE = 0.5;  // seconds: time constant of a material moving aside, about the web's springs
@@ -144,6 +147,10 @@ export function createNetwork({ library, colours, look }) {
 			floating.forEach((w, k) => {
 				set(5, k, [w.x, w.y, w.ang, w.bend]);
 				set(6, k, [w.alpha, w.concept, w.len, w.own]);
+				const g = w.tag;
+				const [a, b] = (w.own && library.concepts[w.concept]?.tags) || [];
+				set(7, k, [g.x, g.y, g.ang, g.alpha]);
+				set(8, k, [a?.layer ?? 0, (a?.w ?? 0) * g.side, b?.layer ?? 0, (b?.w ?? 0) * g.side]);
 			});
 			texture.needsUpdate = true;
 		},

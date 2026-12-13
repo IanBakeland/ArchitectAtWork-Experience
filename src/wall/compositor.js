@@ -8,6 +8,7 @@
 //   over_particles2 -> glsl_reveal -> glsl_halo  composite.wgsl (+ blur_halo of the words)
 //   bloom_blur -> bloom_level -> bloom_add       gaussianBlur() of that, x Bloom, added
 //   density_src -> density_blur -> fb_density    renderDensity(): density.wgsl -> densityRT
+//   (not in TD)                                  the name tags, tags.wgsl, over everything
 // glsl_labels (opacity 0) and glsl_cta (phone "caught" text) are left out, see DESIGN.md.
 //
 // The graded wall is a texture of its own (not only a step in the output chain) because
@@ -23,7 +24,9 @@ import gradeCode from './shaders/grade.wgsl?raw';
 import compositeCode from './shaders/composite.wgsl?raw';
 import densityCode from './shaders/density.wgsl?raw';
 import wordsCode from './shaders/words.wgsl?raw';
+import tagsCode from './shaders/tags.wgsl?raw';
 import { view as viewConfig } from '../shared/config.js';
+import { TAG } from './words.js';
 
 const DENSITY_W = 192; // density_src resolution
 const DENSITY_H = 80;
@@ -40,9 +43,9 @@ const target = (w, h) => new THREE.RenderTarget(w, h, {
 // 3 + 2 sigma pixels to each side.
 const sigmaFor = (size) => Math.max(Math.round((size - 3) / 2), 1);
 
-// cutTexture = cut-out photos (photos.js), conceptTexture = concept_lib (photos.js
-// createTextTexture), hands = the hand data texture node (network.js)
-export function createCompositor({ renderer, cutTexture, conceptTexture, hands }) {
+// cutTexture = cut-out photos (photos.js), conceptTexture = concept_lib and tagTexture = the
+// tag texts (photos.js createTextTexture), hands = the hand data texture node (network.js)
+export function createCompositor({ renderer, cutTexture, conceptTexture, tagTexture, hands }) {
 	const wallRT = target(1, 1);
 	const gradeRT = target(1, 1);
 	const revealRT = target(1, 1);
@@ -102,8 +105,13 @@ export function createCompositor({ renderer, cutTexture, conceptTexture, hands }
 		...u,
 	}));
 	const bloom = gaussianBlur(composed, null, sigmaFor(BLOOM_SIZE));
+	// the name tags last, over the bloom: crisp, no halo
+	const uTags = { view: uniform(new THREE.Vector4()), look: uniform(new THREE.Vector4()) };
+	const tagTexts = texture(tagTexture);
+	const tags = wgslFn(tagsCode)({ tagTexts, tagSampler: tagTexts, hands, uv: screenUV, ...uTags });
 	const renderPipeline = new THREE.RenderPipeline(renderer);
-	renderPipeline.outputNode = vec4(composed.rgb.add(bloom.rgb.mul(uBloom)), 1);
+	renderPipeline.outputNode = vec4(composed.rgb.add(bloom.rgb.mul(uBloom)).mul(tags.a.oneMinus()).add(tags.rgb), 1);
+	let imageWidth = 1;
 
 	function renderTo(rt, draw, alpha) {
 		const previous = renderer.getRenderTarget();
@@ -122,6 +130,7 @@ export function createCompositor({ renderer, cutTexture, conceptTexture, hands }
 
 		// width, height = size of the finished image in pixels (the canvas, or the portal's texture)
 		resize(width, height) {
+			imageWidth = width;
 			for (const rt of [wallRT, gradeRT, revealRT, wordsRT]) rt.setSize(width, height);
 			// a fixed size (not the canvas's): the portal renders the wall into a texture of its own size
 			composed.width = width;
@@ -168,6 +177,8 @@ export function createCompositor({ renderer, cutTexture, conceptTexture, hands }
 			u.timing.value.set(r.formTime, r.travel, r.release, 0);
 			u.look.value.set(r.backing, r.on ? 1 : 0, c.halo, 0);
 			uBloom.value = f.bloom;
+			uTags.view.value.set(0, 0, wall.x, wall.y);
+			uTags.look.value.set(c.textHeight * TAG, wall.x / imageWidth, 0, 0);
 			renderPipeline.render();
 		},
 	};

@@ -10,8 +10,10 @@
 //             when it appears (planWebWord)
 //   related   when a material is held, its most related innovations enter from the edges too,
 //             one by one
-//   own name  when a material forms, its own name fades in just above it and stays while the
-//             material is held; when the hand leaves it fades out
+//   own name  when a material forms, its own name fades in over its top edge and stays while
+//             the material is held; when the hand leaves it fades out
+//   tags      a while later two small tags fade in under the name, beside the photo: the
+//             category and the stand (tags.wgsl); they leave with the name
 //   distance  every other word fades away while it passes a forming material (it keeps its
 //             path), so the name at a material is the only one near it
 //   touch     touching a drifting word forms exactly that innovation (hitConcept +
@@ -29,6 +31,14 @@ export const MAX_AMBIENT = 3; // drifting words with nobody at the wall
 const OWN_IN = 2.5;          // seconds for the own name to fade in
 const OWN_OUT = 2.0;         // ... and out again
 const OWN_DELAY = 1.2;       // after the material starts to form
+const OWN_Y = 0.4;           // the own name's centre above the material's, in shape sizes: it
+                             // overlaps the photo's top edge a little
+export const TAG = 0.6;      // tag height, in name heights (the tags' line height, tags.wgsl)
+const TAG_DELAY = 2.6;       // the tags appear this long after the own name ...
+const TAG_IN = 1.4;          // ... and fade in in this many seconds
+const TAG_DROP = [0.6, 2.4]; // their top this far under the name (name heights), new every time
+const TAG_IN_PHOTO = 2.6;    // their inner edge this far over the photo's edge (tag heights)
+const TAG_TILT = [1.5, 4];   // degrees, either way, with a slow drift
 const ARRIVE_PH = 0.06;      // cloud phase when a web word arrives (photo just appeared)
 const LEAVE_PH = 0.55;       // ... and when it moves on (crossfade to the next photo)
 const SIDES = 'llllrrrrtb';  // entry sides: mostly left and right
@@ -108,9 +118,12 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 	const titleWords = photos.map((p) => `${p.title} ${p.category}`.toUpperCase()
 		.replace(/[^\p{L}\p{N}]/gu, ' ').split(/\s+/));
 
-	// text_concept: Helvetica Bold, lowercase, in a slice that is Concept Text Height tall
-	// (measured: 0.28 slice heights per character)
-	const wordLen = (cid) => h * 0.28 * concepts[cid].name.length + h * 0.2;
+	// text_concept: Helvetica Neue Light at 90% of TD's size, in a slice that is Concept Text
+	// Height tall (Helvetica Bold measured 0.28 slice heights per character; Light is narrower,
+	// so this keeps a little extra room)
+	const wordLen = (cid) => h * 0.9 * 0.28 * concepts[cid].name.length + h * 0.2;
+	// the widest of a concept's tags (m); engine.js measures them, without it (tests) 0
+	const tagLen = (cid) => Math.max(0, ...(concepts[cid].tags ?? []).map((t) => t.w)) * TAG * h;
 
 	// How well innovation c relates to material pid.
 	function score(c, pid) {
@@ -302,8 +315,18 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 			delay: 0, x: P[0][0], y: P[0][1], ang: 0, bend: 0, yield: 0, near: 0 };
 	}
 
-	const newOwn = (cid, hand, spot) => ({ kind: 'own', cid, hand, spot, t: 0, phase: 'in', alpha: 0,
-		on: true, delay: OWN_DELAY, x: spot[0], y: spot[1], ang: 0, bend: 0 });
+	// the tags' place is new every time: left or right of the photo (the other side when they
+	// would not fit on the wall), how far under the name, how much tilt
+	const newOwn = (cid, hand, spot, mat, S) => {
+		let side = random() < 0.5 ? -1 : 1;
+		const inner = (sd) => mat[0] + sd * (S / 2 - TAG_IN_PHOTO * TAG * h);
+		const fits = (sd) => Math.abs(inner(sd) + sd * tagLen(cid)) <= view.W / 2;
+		if (!fits(side) && fits(-side)) side = -side;
+		const tilt = (uniform(...TAG_TILT) * Math.PI / 180) * (random() < 0.5 ? -1 : 1);
+		return { kind: 'own', cid, hand, spot, mat, t: 0, age: 0, phase: 'in', alpha: 0,
+			on: true, delay: OWN_DELAY, x: spot[0], y: spot[1], ang: 0, bend: 0,
+			tag: { side, drop: uniform(...TAG_DROP), tilt, x: 0, y: 0, ang: 0, alpha: 0 } };
+	};
 
 	return {
 		words,
@@ -311,7 +334,9 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 		// hands = material slots (materials.js), phones = zone slots (zones.js), now = wall
 		// clock (s), time = flow time, wall = visible wall {x, y} (m),
 		// cfg = { field, reveal, concepts, zones } (config.js). Returns the MAX_WORDS slots
-		// { x, y, ang, bend, alpha, concept, len, own } for words.wgsl.
+		// { x, y, ang, bend, alpha, concept, len, own, tag } for words.wgsl; tag = { x, y (the
+		// tags' top inner corner), ang, alpha (times the word's alpha), side (-1 left of the photo) }
+		// for tags.wgsl.
 		update({ dt, now, time, hands, phones = [], wall, cfg }) {
 			const cc = cfg.concepts;
 			h = cc.textHeight;
@@ -322,10 +347,10 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 				clamp(x, -W / 2 + S / 2, W / 2 - S / 2),
 				clamp(y + cfg.reveal.lift * S, -H / 2 + S / 2, H / 2 - S / 2),
 			];
-			// the own name: centred just above the material, fully on the wall
+			// the own name: centred on the material's top edge, a little over the photo, fully on the wall
 			const ownSpot = (mat, cid) => {
 				const half = wordLen(cid) / 2 + 0.1;
-				return [clamp(mat[0], -W / 2 + half, W / 2 - half), Math.min(mat[1] + S * 0.5 + h * 0.15, H / 2 - h * 0.6)];
+				return [clamp(mat[0], -W / 2 + half, W / 2 - half), Math.min(mat[1] + S * OWN_Y, H / 2 - h * 0.6)];
 			};
 			if (st.nextAmbient === null) st.nextAmbient = now + 2;
 
@@ -359,12 +384,13 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 				const have = words.filter((w) => w?.kind === 'own' && w.hand === i && w.phase !== 'out');
 				if (have.length && have[0].cid === pid) {
 					have[0].spot = ownSpot(mats.get(i), pid);
+					have[0].mat = mats.get(i);
 					continue;
 				}
 				have.forEach(fadeOut);
 				for (const w of words) if (w?.kind === 'drift' && w.cid === pid) w.on = false; // makes way
 				const k = freeSlot(true);
-				if (k >= 0) words[k] = newOwn(pid, i, ownSpot(mats.get(i), pid));
+				if (k >= 0) words[k] = newOwn(pid, i, ownSpot(mats.get(i), pid), mats.get(i), S);
 			}
 			for (const w of words) { // material gone: its name fades out
 				if (w?.kind === 'own' && w.phase !== 'out' && ownWanted.get(w.hand) !== w.cid) fadeOut(w);
@@ -457,11 +483,20 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 					return;
 				}
 				w.t += dt;
+				w.age += dt;
 				const [sx, sy] = w.spot;
 				const fx = 0.03 * Math.sin(now * 0.4 + k); // a slow, barely visible float
 				const fy = 0.02 * Math.sin(now * 0.31 + k * 2);
 				w.ang = 0;
 				w.bend = 0;
+				// the tags float with the name and turn slowly around their tilt; the name's fade
+				// out takes them along (tags.wgsl multiplies by the name's alpha)
+				const g = w.tag;
+				const u = clamp((w.age - TAG_DELAY) / TAG_IN, 0, 1);
+				g.alpha = u * u * (3 - 2 * u);
+				g.x = w.mat[0] + g.side * (S / 2 - TAG_IN_PHOTO * TAG * h) + fx;
+				g.y = sy - g.drop * h + fy;
+				g.ang = g.tilt + 0.012 * Math.sin(now * 0.13 + k * 1.7);
 				if (w.phase === 'in') {
 					// appears in place: transparency from low to high, rising a few cm
 					const u = Math.min(w.t / OWN_IN, 1);
@@ -482,10 +517,11 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 			});
 
 			const on = cc.on ? 1 : 0;
+			const noTag = { x: 0, y: 0, ang: 0, alpha: 0, side: 1 };
 			return words.map((w) => (!w || w.delay > 0
-				? { x: 0, y: 0, ang: 0, bend: 0, alpha: 0, concept: 0, len: 0, own: 0 }
+				? { x: 0, y: 0, ang: 0, bend: 0, alpha: 0, concept: 0, len: 0, own: 0, tag: noTag }
 				: { x: w.x, y: w.y, ang: w.ang, bend: w.bend, alpha: w.alpha * on, concept: w.cid,
-					len: wordLen(w.cid), own: w.kind === 'own' ? 1 : 0 }));
+					len: wordLen(w.cid), own: w.kind === 'own' ? 1 : 0, tag: w.tag ?? noTag }));
 		},
 
 		// Concept id of a drifting word touched at (x, y), or -1; the word fades.

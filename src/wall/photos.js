@@ -74,30 +74,59 @@ export async function loadDepthTexture(photos, folder = PHOTO_FOLDER, size = 512
 	return texture;
 }
 
-// One line of white Helvetica Bold per text, centred on a 1024 x 64 layer, like the text
-// TOP of name_lib (the hidden name inside a material, reveal.wgsl). Long texts shrink so they still fit on one line.
+// The wall's own fonts for the innovation names and the name tags: public/fonts/, else the
+// Helvetica Neue that macOS has installed; without either the canvas falls back to the next
+// family of the font string (NAME_FONT, TAG_FONT). Call before createTextTexture().
+const FONTS = [
+	['Wall Light', 'HelveticaNeue-Light-Wall.ttf', 'HelveticaNeue-Light'],
+	['Wall Regular', 'HelveticaNeue-Regular-Wall.ttf', 'HelveticaNeue'],
+];
+export const NAME_FONT = (px) => `300 ${px}px "Wall Light", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+export const TAG_FONT = (px) => `400 ${px}px "Wall Regular", "Helvetica Neue", Helvetica, Arial, sans-serif`;
+const BOLD_FONT = (px) => `bold ${px}px Helvetica, Arial, sans-serif`;
+
+export async function loadFonts(folder = 'fonts/') {
+	await Promise.all(FONTS.map(async ([family, file, local]) => {
+		try {
+			document.fonts.add(await new FontFace(family, `url(${folder}${file}), local("${local}")`).load());
+		} catch {
+			console.warn(`Font ${file} not found (public/fonts/), using a fallback`);
+		}
+	}));
+}
+
+// One line of white text per text on a 1024 x 64 layer, like the text TOPs of name_lib (the
+// hidden name inside a material, reveal.wgsl: Helvetica Bold, 30 pt) and concept_lib.
+// font(px) = the CSS font, pt = the largest size; long texts shrink so they still fit on one line.
+// align 'center' (name_lib), or 'left' with pad px before the text (the name tags).
 // Only the coverage is stored, in the red channel (8 bit): 4x less memory than RGBA and the
 // shaders only need "is there a letter here" (textAt() in sim.wgsl). Bottom row first (v up).
-export function createTextTexture(texts, width = 1024, height = 64) {
+// texture.userData.widths = per text its width plus both pads, in layer heights.
+export function createTextTexture(texts, { font = BOLD_FONT, pt: maxPt = 30, align = 'center', pad = 0 } = {}) {
+	const width = 1024;
+	const height = 64;
 	const canvas = new OffscreenCanvas(width, height);
 	const ctx = canvas.getContext('2d', { willReadFrequently: true });
 	const layer = width * height;
 	const data = new Uint8Array(layer * Math.max(texts.length, 1));
-	texts.forEach((text, i) => {
+	const widths = texts.map((text, i) => {
 		ctx.setTransform(1, 0, 0, -1, 0, height); // flip: row 0 = bottom of the text
 		ctx.clearRect(0, 0, width, height);
 		// fontsizex in points = min(30, width / (characters * 0.75)); 1 pt = 4/3 px
-		const pt = Math.min(30, width / Math.max(text.length * 0.75, 1));
-		ctx.font = `bold ${(pt * 4) / 3}px Helvetica, Arial, sans-serif`;
+		const pt = Math.min(maxPt, width / Math.max(text.length * 0.75, 1));
+		ctx.font = font((pt * 4) / 3);
 		ctx.fillStyle = '#fff';
-		ctx.textAlign = 'center';
+		ctx.textAlign = align;
 		ctx.textBaseline = 'middle';
-		ctx.fillText(text, width / 2, height / 2);
+		ctx.fillText(text, align === 'center' ? width / 2 : pad, height / 2);
 		const px = ctx.getImageData(0, 0, width, height).data;
 		const out = data.subarray(i * layer, (i + 1) * layer);
 		for (let j = 0; j < layer; j++) out[j] = px[j * 4 + 3];
+		return (ctx.measureText(text).width + 2 * pad) / height;
 	});
-	return arrayTexture(data, width, height, Math.max(texts.length, 1), THREE.RedFormat);
+	const tex = arrayTexture(data, width, height, Math.max(texts.length, 1), THREE.RedFormat);
+	tex.userData.widths = widths;
+	return tex;
 }
 
 // Also returns small CPU copies (THUMB x THUMB RGBA per image, top row first, the same pixels

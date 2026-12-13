@@ -150,7 +150,7 @@ const runWords = (words, from, to, hands, fps = 30) => {
 };
 const held = (x, pid) => ({ x, y: 0, s: 1, pid, age: 5, rel: 0 });
 
-test('a held material fades in its own name just above it, then related words enter', () => {
+test('a held material fades in its own name over its top edge, then related words enter', () => {
 	const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded() });
 	let out = runWords(words, 0, 1, [held(0, 5)]);
 	assert.equal(out.length, MAX_WORDS);
@@ -159,8 +159,10 @@ test('a held material fades in its own name just above it, then related words en
 	const own = out.find((w) => w.own);
 	assert.equal(own.concept, 5);
 	assert.equal(own.alpha, 1);
-	assert.ok(own.y > 0 && own.y < wall.y / 2, 'above the material, on the wall');
-	assert.ok(Math.abs(own.len - (conceptCfg.textHeight * 0.28 * concepts[5].name.length + conceptCfg.textHeight * 0.2)) < 1e-9);
+	const matY = Math.min(revealCfg.lift * S, wall.y / 2 - S / 2); // the material's centre (shapeCentre)
+	assert.ok(Math.abs(own.y - (matY + S * 0.4)) < 0.03, 'mat.y + 0.40 S, a little over the photo, floating');
+	const h = conceptCfg.textHeight;
+	assert.ok(Math.abs(own.len - (h * 0.9 * 0.28 * concepts[5].name.length + h * 0.2)) < 1e-9);
 	out = runWords(words, 4, 12, [held(0, 5)]);
 	const related = out.filter((w) => !w.own && w.alpha > 0);
 	assert.ok(related.length >= 1, 'a related word entered from an edge');
@@ -169,6 +171,32 @@ test('a held material fades in its own name just above it, then related words en
 	// the hand leaves: the own name fades out in place
 	out = runWords(words, 12, 15, []);
 	assert.ok(!out.some((w) => w.own && w.alpha > 0));
+});
+
+test('the name tags fade in 2.6 s after the name, beside the photo, and leave with it', () => {
+	const h = conceptCfg.textHeight;
+	for (let seed = 1; seed < 9; seed++) {
+		const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded(seed) });
+		// the name starts at 1.2 s (OWN_DELAY): no tags until 3.8 s, fully there at 5.2 s
+		let tag = runWords(words, 0, 3.7, [held(0, 5)]).find((w) => w.own).tag;
+		assert.equal(tag.alpha, 0);
+		const own = runWords(words, 3.7, 5.3, [held(0, 5)]).find((w) => w.own);
+		tag = own.tag;
+		assert.equal(tag.alpha, 1);
+		// the inner edge 2.6 tag heights over the photo's edge, 0.6..2.4 h under the name, tilted 1.5..4°
+		assert.ok(Math.abs(tag.x - tag.side * (S / 2 - 2.6 * 0.6 * h)) < 0.04);
+		const drop = (own.y - tag.y) / h;
+		assert.ok(drop > 0.5 && drop < 2.5, `drop ${drop}`);
+		const deg = Math.abs(tag.ang) * 180 / Math.PI;
+		assert.ok(deg > 0.8 && deg < 4.7, `tilt ${deg}`);
+	}
+	// a material at the wall's left edge gets its tags on the right when they would not fit left
+	const wide = concepts.map((c) => ({ ...c, tags: [{ layer: 0, w: 12 }, { layer: 1, w: 3 }] }));
+	const left = -wall.x / 2 + S / 2;
+	for (let seed = 1; seed < 9; seed++) {
+		const words = createWords({ concepts: wide, photos: library.photos, groups: library.groups, random: seeded(seed) });
+		assert.equal(runWords(words, 0, 2, [held(left, 5)]).find((w) => w.own).tag.side, 1);
+	}
 });
 
 test('touching a drifting word forms that innovation; if it is shown, a close relative', () => {

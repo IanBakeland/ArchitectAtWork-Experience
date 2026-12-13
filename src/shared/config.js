@@ -112,7 +112,8 @@ export const concepts = {
 	speed: 0.15,           // Conceptspeed       speed of a drifting word (m/s)
 	opacity: 0.55,         // Conceptopacity     opacity of the drifting words
 	ownOpacity: 0.85,      // Conceptownopacity  opacity of a material's own name
-	tint: 0.45,            // Concepttint        how much of the web's colour the words take
+	tint: 0.25,            // Concepttint        how much of the web's colour the words take (TD 0.45:
+	                       //                    here a light tint of a warm off-white, DESIGN.md §12)
 	ambientGap: 9,         // Conceptambientgap  a new drifting word every ... (s)
 	halo: 0.3,             // Namehalo           the image darkens softly behind the words
 };

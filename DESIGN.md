@@ -82,10 +82,11 @@ On top of the web, a particle layer and a text layer answer the hands:
   behind the silhouette darkens softly and grainily, so the material reads clearly without
   cutting a hole. A material stays where it formed: a hand that moves on to another spot
   leaves it to flow back and forms a new one there.
-- **Innovation words** (clean text drawn on the GPU, lowercase): every word glides slowly
+- **Innovation words** (clean text drawn on the GPU, sentence case): every word glides slowly
   along its own gently bending curve, entering past one edge of the wall and leaving past
   another, the text bent along its path and tinted a little by the web around it. A held
-  material's own name fades in just above it and stays while it is held; its two most
+  material's own name fades in over its top edge and stays while it is held, with two name
+  tags beside the photo (category, stand) a little later; its two most
   related innovations enter from the edges one by one. When nobody touches the wall, up to
   three names drift through, each timed to arrive in the web cloud that is about to show
   that product. Other words fade away while they pass a material, and a soft halo keeps a
@@ -143,9 +144,21 @@ All interface text uses **Helvetica** (`'Helvetica Neue', Helvetica, Arial`):
 - Particle text (the name hidden in a material): bold Helvetica, uppercase, the short wall
   name, rendered once into a texture and written by the particles; long names get a smaller
   size so they fit.
-- Innovation words: bold Helvetica, lowercase, off-white tinted by the web (*Concept Web
-  Tint*), 24 cm slices on the wall; drifting words at 55 % opacity, a material's own name at
-  85 %.
+- Innovation words: Helvetica Neue Light (`public/fonts/HelveticaNeue-Light-Wall.ttf`, else the
+  installed Helvetica Neue), only the first letter a capital ("Cero iii frameless"), 90 % of
+  TD's size, a warm off-white lightly tinted by the web (*Concept Web Tint* 0.25), 24 cm
+  slices on the wall; drifting words at 55 % opacity, a material's own name at 85 %, its
+  centre at 0.40 shape sizes above the material's, so it overlaps the photo's top edge a little.
+- Name tags (only at a formed material, `tags.wgsl`): two boxes under each other, the most
+  specific category (`sub`, else `cat`) above "Stand N" (`concepts.csv`, from
+  innovation_names.csv / AAW_QR_Site), each always on one line. Helvetica Neue Regular
+  (`HelveticaNeue-Regular-Wall.ttf`), 0.6 name heights, the names' warm off-white, on a
+  warm almost-black box (0.05, 0.045, 0.04) at 88 %. Placed anew each time (`words.js`): left
+  or right of the photo (the other side if they would leave the wall), 0.6–2.4 name heights
+  under the name, their inner edge 2.6 tag heights over the photo, tilted 1.5–4° either way
+  with a slow drift; right-aligned on the left, left-aligned on the right, never mirrored.
+  They appear 2.6 s after the name, fade in over 1.4 s and leave with it. Drawn last, over
+  the bloom, without the names' halo.
 
 ## 6. Information on the wall
 
@@ -332,6 +345,10 @@ differences; add to this list when you add one.
 
 **Added**
 
+- The name tags under a formed material's own name (§5, `tags.wgsl`), and the innovation
+  words' new look: Helvetica Neue Light in sentence case at 90 % size (TD: bold Helvetica,
+  lowercase), a warmer off-white (0.95, 0.92, 0.86; TD 0.95, 0.94, 0.92) with *Concept Web
+  Tint* 0.25 (TD 0.45), and the own name lower, over the photo's top edge (TD: just above it).
 - One tap is enough: a touch keeps its material (and words) for 7 s after the hand left
   (`reveal.tapHold`, *Stay After Touch*), at the spot of the touch. In TD the material
   starts flowing back as soon as the hand leaves.

@@ -15,13 +15,21 @@ import {
 	zones as zoneConfig,
 } from '../shared/config.js';
 import { fetchColours, fetchConcepts, fetchLibrary } from '../shared/library.js';
-import { createTextTexture, loadCutoutTexture, loadDepthTexture, loadPhotoTexture, THUMB } from './photos.js';
+import {
+	createTextTexture, loadCutoutTexture, loadDepthTexture, loadFonts, loadPhotoTexture, NAME_FONT, TAG_FONT, THUMB,
+} from './photos.js';
 import { createZones } from './zones.js';
 import { createNetwork } from './network.js';
 import { createCompositor } from './compositor.js';
 import { createParticles } from './particles.js';
 import { createReveal } from './reveal.js';
 import { createWallCamera } from './camera.js';
+
+// Only the first letter a capital: "Falko", "Cero iii frameless"
+const sentence = (s) => s.trim().toLowerCase().replace(/\p{L}/u, (c) => c.toUpperCase());
+// a concept's tags, top to bottom: its subcategory (else category), its stand
+const tagLines = (c) => [sentence(c.sub || c.cat), c.stand ? `Stand ${c.stand}` : ''].filter(Boolean);
+const TAG_PAD = 22; // px of a 64 px tag layer: the box's padding left and right of the text
 
 // count = number of web particles, zoneSlots = where the phone zones sit (default ZONE_SLOTS),
 // network = what writes the hand data (default network.js: touches, phones and words; the
@@ -37,19 +45,29 @@ export async function createEngine({ renderer, count, zoneSlots, network: makeNe
 		loadDepthTexture(library.photos),
 		fetchConcepts(),
 		fetchColours(),
+		loadFonts(),
 	]);
 	// name_lib: the short wall names (capitals), for the hidden name inside a material;
 	// the concept names are those short names (innovation_names.csv name_on_wall)
 	const nameTexture = createTextTexture(library.photos.map((p) => (concepts[p.id]?.name ?? p.title).trim().toUpperCase()));
-	// concept_lib: the same names in lower case, for the floating words (words.wgsl)
-	const conceptTexture = createTextTexture(concepts.map((c) => c.name.trim().toLowerCase()));
+	// concept_lib: the same names in sentence case for the words (words.wgsl), Helvetica Neue
+	// Light at 90% of TD's 30 pt
+	const conceptTexture = createTextTexture(concepts.map((c) => sentence(c.name)), { font: NAME_FONT, pt: 27 });
+	// the name tags of a formed material (tags.wgsl): one layer per distinct text, the most
+	// specific category and "Stand N"; every concept gets the layer and width of its two
+	const tagTexts = [...new Set(concepts.flatMap(tagLines))];
+	const tagTexture = createTextTexture(tagTexts, { font: TAG_FONT, pt: 27, align: 'left', pad: TAG_PAD });
+	const tagged = concepts.map((c) => ({
+		...c,
+		tags: tagLines(c).map((t) => tagTexts.indexOf(t)).map((layer) => ({ layer, w: tagTexture.userData.widths[layer] })),
+	}));
 
 	const wallCam = createWallCamera();
 	const zones = createZones(library.groups, zoneConfig, zoneSlots);
 	const look = { photos: photoThumbs, cuts: cutThumbs, size: THUMB };
-	const network = makeNetwork({ library: { ...library, concepts }, colours, look });
+	const network = makeNetwork({ library: { ...library, concepts: tagged }, colours, look });
 	const hands = texture(network.texture);
-	const compositor = createCompositor({ renderer, cutTexture, conceptTexture, hands });
+	const compositor = createCompositor({ renderer, cutTexture, conceptTexture, tagTexture, hands });
 
 	// what every particle system reads besides its own parameters
 	const shared = {

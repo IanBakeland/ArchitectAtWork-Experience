@@ -33,11 +33,11 @@ RPLIDAR C1 ─USB─► bridge/lidar.js ─► bridge/server.js (inside the Vite
     src/wall/engine.js      builds the particle wall and runs one frame (shared with portal.html, hallway.html)
     src/wall/touch.js       setLidar(): 0..1 → wall metres → slots {x, y, s, r, vx, vy} (TD logic)
       src/wall/network.js     taps + phone products → materials.js (4 anchored slots) +
-                              links.js + words.js → hand data texture (8 × 7)
+                              links.js + words.js → hand data texture (8 × 9)
       src/wall/particles.js   web          → shaders/particles.wgsl ┐ both: touchA/touchB uniforms,
       src/wall/reveal.js      materials    → shaders/reveal.wgsl    ┘ hand data, physics in sim.wgsl
       src/wall/compositor.js  grade → words (shaders/words.wgsl) → material over words → halo
-                              → bloom; density image for the physics
+                              → bloom → name tags (shaders/tags.wgsl); density image for the physics
   src/ops/ops.js          operator screens on a 2D canvas, reads lidar state only
 ESP32 distance sensor ─USB─► bridge/distance.js ─► bridge/server.js ─SSE /lidar/distance─►
   src/lidar/presence.js   near: true / false → src/wall/invite.js → engine.js: the web opens

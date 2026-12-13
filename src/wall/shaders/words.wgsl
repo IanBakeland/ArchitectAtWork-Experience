@@ -58,10 +58,11 @@ fn words(
 		              + textureSampleLevel(concepts, conceptsSampler, tuv + vec2f(-px.x, -px.y), layer, 0.0).r);
 		let own = B.w > 0.5;
 		let al = a * B.x * select(look.y, look.z, own);
-		let col = mix(vec3f(0.95, 0.94, 0.92), tint, look.w * select(1.0, 0.5, own));
+		let col = mix(WHITE, tint, look.w * select(1.0, 0.5, own));
 		acc = vec4f(col * al + acc.rgb * (1.0 - al), al + acc.a * (1.0 - al));
 	}
 	return acc;
 }
 
 const MAX_WORDS = 6;   // word slots (words.js MAX_WORDS)
+const WHITE = vec3f(0.95, 0.92, 0.86);   // warm off-white (TD: 0.95, 0.94, 0.92); also tags.wgsl TEXT
