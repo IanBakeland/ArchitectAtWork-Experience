@@ -7,9 +7,10 @@
 // photos.csv:   id,file,group,group_id,source_nr,exhibitor,title,category
 // groups.csv:   group_id,group,start,count  (photos are sorted per group, so a group is the
 //               range start .. start + count - 1 of photo ids; the shader relies on that)
-// concepts.csv: id,concept,groups,keywords,concept_orig  (id = photo id; concept = the short
-//               wall name; groups and keywords are lists separated by |; exported from the
-//               "concepts" table of Particle_Web_Final)
+// concepts.csv: id,concept,groups,keywords,concept_orig,stand,cat,sub  (id = photo id; concept =
+//               the short wall name; groups and keywords are lists separated by |; exported from
+//               the "concepts" table of Particle_Web_Final; stand, cat, sub = innovation_names.csv:
+//               the exhibitor's stand number, category and subcategory, for the name tags)
 // colors.csv:   id,r,g,b,sat,lum,need  (0..1; table_photo_colors of Particle_Web_Final)
 // The cut-out photos (photos/cutout/NNN.webp) and depth maps (photos/depth/NNN.webp,
 // NNN = photo id) belong to the same ids.
@@ -43,11 +44,14 @@ export function parseLibrary(photosCsv, groupsCsv) {
 	return { photos, groups };
 }
 
-// concepts.csv -> [{ id, name, groups: Set, keys: [] }], index = id
+// concepts.csv -> [{ id, name, groups: Set, keys: [], stand, cat, sub }], index = id
 export function parseConcepts(conceptsCsv) {
 	const list = (s) => (s ?? '').split('|').filter(Boolean);
 	return toObjects(conceptsCsv)
-		.map((c) => ({ id: Number(c.id), name: c.concept, groups: new Set(list(c.groups)), keys: list(c.keywords) }))
+		.map((c) => ({
+			id: Number(c.id), name: c.concept, groups: new Set(list(c.groups)), keys: list(c.keywords),
+			stand: c.stand ?? '', cat: c.cat ?? '', sub: c.sub ?? '',
+		}))
 		.sort((a, b) => a.id - b.id);
 }
 
