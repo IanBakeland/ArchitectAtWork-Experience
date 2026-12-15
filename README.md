@@ -375,6 +375,7 @@ build with `VITE_INPUT=mouse`, like the online demo), `?input=lidar` (force LiDA
 | **D** | Debug view: rings under touches, scan view and a stats panel, also over the live wall |
 | **H** | Particle parameter panel |
 | **F** / **U** / **T** | Full screen / hide zone tags / test touch |
+| **Q** | Selection on/off: touches form only the 19 products of `FOCUS` (`src/shared/config.js`), only their names float |
 
 ---
 

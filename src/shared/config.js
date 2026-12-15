@@ -92,7 +92,34 @@ export const reveal = {
 	backing: 0.6,          // Revealbacking  darkening of the web behind the material
 	volume: 0.9,           // Revealvolume   volume shading from the depth maps (0..1.5)
 	volumeDepth: 0.25,     // Revealvolumedepth  volume depth (m)
+	focus: null,           // (not in TD)    a Set of photo ids: touches form only these, and only their
+	                       //                names float (key Q toggles FOCUS); null = the whole library
 };
+
+// The selection key Q shows (photo ids of photos.csv), in the order of the client's sheet.
+// The web's own clouds keep cycling through every photo (particles.wgsl); phones still form
+// what they pick.
+export const FOCUS = new Set([
+	50,  // AEC ILLUMINAZIONE  QUBI
+	47,  // VERTIKO  LIVINGWALL PLUS
+	151, // FELTOUCH  LINE ACOUSTIC WALL LAMP
+	88,  // WEVER & DUCRÉ  STUDO
+	55,  // AQFORM  RIBBY WALL
+	56,  // ARTEMIDE  ALAMBICCO
+	60,  // ASTRO LIGHTING  FLOW
+	116, // FRAMERY  FRAMERY ONE COMPACT
+	170, // PAXOS SOLAR  SOLARBIBERSCHWANZ
+	94,  // UNIFLOOR  JUMPAX ECOCRUSHION
+	53,  // AQFORM  BEADS
+	113, // CREATION BAUMANN  SPORT LUMINA
+	118, // HEWI  BARBIE™ × HEWI
+	19,  // OIDO ACOUSTICS  OIDO WORK-SYSTEM
+	144, // QUADRIFOGLIO GROUP  LIGHTSOUND
+	84,  // TRILUX  YONOS
+	81,  // SATTLER  EVOLUTION
+	35,  // CARL STAHL ARC  X-TEND® CXA STAINLESS STEEL CABLE MESH
+	168, // LAMILUX  LAMILUX GLASS SKYLIGHT FE PASSIVHAUS
+]);
 
 // Two-person Connection (page "Connect"): two hands that each hold a material and are
 // closer than `distance` grow a flowing bridge of web particles between them.

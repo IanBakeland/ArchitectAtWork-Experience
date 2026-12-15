@@ -29,7 +29,7 @@ import * as THREE from 'three/webgpu';
 
 import './style.css';
 import {
-	concepts as conceptConfig, connect as connectConfig, field, physics, reveal as revealConfig,
+	concepts as conceptConfig, connect as connectConfig, field, FOCUS, physics, reveal as revealConfig,
 	touch as touchConfig, view, zones as zoneConfig,
 } from '../shared/config.js';
 import { createEngine } from './engine.js';
@@ -209,6 +209,7 @@ async function init() {
 		onWallSize: resize,
 	});
 	let guiVisible = false;
+	let noteTimer = 0;
 	gui.show(guiVisible);
 
 	window.addEventListener('keydown', (e) => {
@@ -218,6 +219,12 @@ async function init() {
 		if (key === 't') touchConfig.testTouch = !touchConfig.testTouch;
 		if (key === 'f') toggleFullscreen();
 		if (key === 'u') overlay.toggle();
+		if (key === 'q') { // the selection only, or all; a short note for the operator
+			revealConfig.focus = revealConfig.focus ? null : FOCUS;
+			showMessage(revealConfig.focus ? `Selection: ${FOCUS.size} materials` : 'All materials');
+			clearTimeout(noteTimer);
+			noteTimer = setTimeout(() => showMessage(''), 2500);
+		}
 	});
 
 	// null_time: integrated Flow Speed, loops at 10000 like speed_time.

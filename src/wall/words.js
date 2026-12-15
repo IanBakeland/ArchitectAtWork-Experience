@@ -214,7 +214,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 	// as the photo appears, slows down (but never stops) while the photo is visible, and
 	// travels on past another edge.
 	function planWebWord(avoid, clear, ctx) {
-		const { field, time, now, S, cc, phones, zoneRadius } = ctx;
+		const { field, time, now, S, cc, phones, zoneRadius, focus } = ctx;
 		const flow = field.flowSpeed;
 		if (flow <= 0.01) return null;
 		const { W, H } = view;
@@ -245,8 +245,10 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 				const C = FA.c;
 				if (Math.abs(C[0]) > W / 2 - 0.4 || Math.abs(C[1]) > H / 2 - 0.25) continue;
 				if ([...clear.values()].some((m) => Math.hypot(C[0] - m[0], C[1] - m[1]) < S * 0.6 + 1)) continue;
-				const pid = zonePid(FA, n, C, phones, zoneRadius) ?? FA.pid;
-				if (avoid.has(pid) || pid >= concepts.length) continue;
+				let pid = zonePid(FA, n, C, phones, zoneRadius) ?? FA.pid;
+				// a selection (reveal.focus): one of its names instead, still timed to this cloud
+				if (focus && !focus.has(pid)) pid = choice([...focus].filter((p) => !avoid.has(p))) ?? -1;
+				if (pid < 0 || avoid.has(pid) || pid >= concepts.length) continue;
 				opts.push({ k, side, pid, C, tArr: now + dl });
 				break;
 			}
@@ -339,6 +341,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 		// for tags.wgsl.
 		update({ dt, now, time, hands, phones = [], wall, cfg }) {
 			const cc = cfg.concepts;
+			const focus = cfg.reveal.focus;
 			h = cc.textHeight;
 			view = { W: wall.x, H: wall.y, wall };
 			const { W, H } = view;
@@ -379,6 +382,9 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 			};
 			const fadeOut = (w) => Object.assign(w, { phase: 'out', t: 0 });
 
+			// a selection just switched on: drifting names outside it make way at once
+			if (focus) for (const w of words) if (w?.kind === 'drift' && !focus.has(w.cid)) w.on = false;
+
 			// --- own names: one per held material ---
 			for (const [i, pid] of ownWanted) {
 				const have = words.filter((w) => w?.kind === 'own' && w.hand === i && w.phase !== 'out');
@@ -403,7 +409,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 				const shown = new Set(ownWanted.values());
 				const queue = [];
 				for (const pid of ownWanted.values()) {
-					const ranked = concepts.filter((c) => !shown.has(c.id)).sort((a, b) => score(b, pid) - score(a, pid));
+					const ranked = concepts.filter((c) => !shown.has(c.id) && (!focus || focus.has(c.id))).sort((a, b) => score(b, pid) - score(a, pid));
 					for (const c of ranked.slice(0, PER_MATERIAL)) if (!queue.includes(c.id)) queue.push(c.id);
 				}
 				st.related = queue.map((cid, n) => [cid, now + 4 + n * 5]);
@@ -424,7 +430,7 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 				// a name of a photo that one of the web's clouds is about to show
 				const avoid = new Set([...st.recent, ...ownWanted.values(), ...words.filter(Boolean).map((w) => w.cid)]);
 				const k = freeSlot();
-				const ctx = { field: cfg.field, time, now, S, cc, phones, zoneRadius: cfg.zones?.radius ?? 1 };
+				const ctx = { field: cfg.field, time, now, S, cc, phones, zoneRadius: cfg.zones?.radius ?? 1, focus };
 				const nw = k >= 0 ? planWebWord(avoid, clear, ctx) : null;
 				if (nw) {
 					words[k] = nw;
@@ -550,10 +556,11 @@ export function createWords({ concepts, photos, groups, random = Math.random }) 
 
 		// The innovation of a touched name (concept id == photo id); if that one is already
 		// on the wall, one of its closest relatives that is not shown yet.
-		bestMaterial(cid, exclude) {
-			if (!exclude.has(cid)) return cid;
+		// focus = reveal.focus: only from that selection (null = any photo)
+		bestMaterial(cid, exclude, focus = null) {
+			if (!exclude.has(cid) && (!focus || focus.has(cid))) return cid;
 			const c = concepts[cid];
-			const ranked = photos.map((p) => p.id).sort((a, b) => score(c, b) - score(c, a));
+			const ranked = photos.map((p) => p.id).filter((p) => !focus || focus.has(p)).sort((a, b) => score(c, b) - score(c, a));
 			const notShown = (p) => !exclude.has(p);
 			const top = ranked.slice(0, 12).filter(notShown);
 			const pool = (top.length ? top : ranked.filter(notShown)).slice(0, 4);

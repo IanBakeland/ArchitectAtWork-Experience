@@ -72,9 +72,16 @@ export function createNetwork({ library, colours, look }) {
 			// touches, else a material in the colour of the web there
 			const choose = (x, y, inUse, hand) => {
 				if (hand.pid >= 0) return hand.pid;
+				const focus = cfg.reveal.focus;
 				const cid = cfg.concepts.on ? words.hitConcept(x, y) : -1;
-				if (cid >= 0) return words.bestMaterial(cid, inUse);
-				return matchPid(x, y, inUse, { field: cfg.field, wall, time, library, look, colours });
+				if (cid >= 0) return words.bestMaterial(cid, inUse, focus);
+				const pid = matchPid(x, y, inUse, {
+					field: cfg.field, wall, time, library, look, colours: focus ? colours.filter((c) => focus.has(c.id)) : colours,
+				});
+				if (!focus || focus.has(pid)) return pid;
+				// nothing lit under the hand: matchPid fell back to the web's own photo
+				const free = [...focus].filter((p) => !inUse.has(p));
+				return free[Math.floor(Math.random() * free.length)] ?? pid;
 			};
 			const S = shapeSize(cfg.reveal.size, wall);
 			const crowded = (sl) => [...taps.values()].some((t) => t.until - now > cfg.reveal.takeOver

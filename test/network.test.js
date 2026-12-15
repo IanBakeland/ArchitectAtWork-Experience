@@ -241,6 +241,31 @@ test('with nobody at the wall a few names glide through the web, timed to its cl
 	assert.ok(silent.every((w) => w.alpha === 0), 'a frozen web has no clouds to follow');
 });
 
+test('a selection (reveal.focus, key Q): touches form only its products, only its names float', () => {
+	const focus = new Set([50, 47, 151, 88, 55]);
+	const network = createNetwork({ library: { ...library, concepts }, colours });
+	const netCfg = { field, reveal: { ...revealCfg, focus, tapHold: 0 }, connect, concepts: conceptCfg };
+	const empty = Array.from({ length: 8 }, () => ({ x: 0, y: 0, s: 0, vx: 0, vy: 0 }));
+	for (let i = 0; i < 20; i++) {
+		const x = -2.5 + (i % 6);
+		network.update({ dt: 0.1, now: i, time: 100 + i * 7, slots: [{ x, y: 0, s: 1, vx: 0, vy: 0 }, ...empty.slice(1)], phones: [], wall, cfg: netCfg });
+		const pid = network.texture.image.data[3];
+		assert.ok(focus.has(pid), `photo ${pid} is in the selection`);
+		network.update({ dt: 0.1, now: i + 0.5, time: 100, slots: empty, phones: [], wall, cfg: netCfg });
+	}
+	const words = createWords({ concepts, photos: library.photos, groups: library.groups, random: seeded(7) });
+	const fcfg = { ...cfg, reveal: { ...revealCfg, focus } };
+	const seen = new Set();
+	for (let i = 0; i < 30 * 60; i++) {
+		const hands = i > 30 * 30 ? [held(0, 50)] : [];
+		const out = words.update({ dt: 1 / 30, now: i / 30, time: 100 + i / 30, hands, wall, cfg: fcfg });
+		for (const w of out) if (w.alpha > 0) assert.ok(focus.has(w.concept), `name ${w.concept} is in the selection`);
+		for (const w of out) if (w.alpha > 0.5 && !w.own) seen.add(w.concept);
+	}
+	assert.ok(seen.size >= 2, `names of the selection drifted (${[...seen]})`);
+	assert.ok(focus.has(words.bestMaterial(60, new Set(), focus)), 'a word outside it forms one of the selection');
+});
+
 test('one tap is enough: the material stays tapHold seconds after the hand left', () => {
 	const network = createNetwork({ library: { ...library, concepts }, colours });
 	const netCfg = { field, reveal: { ...revealCfg, tapHold: 7 }, connect, concepts: conceptCfg };
