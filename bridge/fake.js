@@ -81,7 +81,7 @@ export function cast(s, c, wall, discs) {
 // every run (test/pipeline.test.js depends on that).
 // ponytail: one fixed pattern. Some other patterns (about 1 in 4) put a stray right next to
 // the fast swipe, or at the same angle two revolutions in a row, and the tracker then shows a
-// ghost touch for 0.2-0.3 s (README, known issues). Test several patterns once that is fixed.
+// ghost touch for 0.2-0.3 s (docs/GUIDE.md §11). Test several patterns once that is fixed.
 function hash(a, b) {
 	let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35);
 	h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);

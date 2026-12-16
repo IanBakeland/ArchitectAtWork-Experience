@@ -1,7 +1,7 @@
 // electron-builder config of the hallway app: the wall's config (package.json "build") with its own
 // name, id and file names, touchwallApp: 'hallway' baked into its package.json (main.js), the
 // hallway's files that the other two apps leave out, and on Windows the Kinect bridge
-// (kinect-bridge\build.bat first, on the build PC: README "Hallway").
+// (kinect-bridge\build.bat first, on the build PC: docs/GUIDE.md "Hallway").
 const { build } = require('../package.json');
 
 module.exports = {

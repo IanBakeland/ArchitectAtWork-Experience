@@ -24,7 +24,7 @@ const roomName = atPortal ? 'VITE_PORTAL_ROOM' : 'VITE_WALL_ROOM';
 const room = env[roomName];
 const page = env.VITE_PHONE_PAGE;
 if (!room || !page) {
-	console.error(`Set VITE_PHONE_PAGE (.env) and ${roomName} (.env.local) first, see README §8.`);
+	console.error(`Set VITE_PHONE_PAGE (.env) and ${roomName} (.env.local) first, see docs/GUIDE.md §8.`);
 	process.exit(1);
 }
 const url = `${page}?room=${room}${atPortal ? '&at=portal' : ''}`;

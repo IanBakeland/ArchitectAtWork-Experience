@@ -4,7 +4,7 @@
 //
 // Why a server and not WebRTC (phone <-> wall directly): WebRTC still needs a server to set
 // up each connection, often fails on mobile data and strict venue Wi-Fi without an extra
-// (paid) relay, and every phone drops when the wall reloads. See README "Technical decisions".
+// (paid) relay, and every phone drops when the wall reloads. See docs/TECHNICAL_DECISIONS.md.
 //
 // One Durable Object per room. A Durable Object is a single instance with its own memory,
 // so all phones of one wall see the same zone list, in order.

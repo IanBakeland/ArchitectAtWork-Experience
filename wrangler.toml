@@ -1,5 +1,5 @@
 # Cloudflare Worker for the phone zones when the wall is online (GitHub Pages).
-# Deploy: npx wrangler login (once), then npx wrangler deploy. See README §7.
+# Deploy: npx wrangler login (once), then npx wrangler deploy. See docs/GUIDE.md §8.
 name = "aw-materiaalmuur-phones"
 main = "worker/index.js"
 compatibility_date = "2025-09-01"
