@@ -129,7 +129,7 @@ the WebGL2 field, after two GPU failures in a row to 150 000 particles. Sound st
 `kinect-bridge\build.bat` (needs the [Kinect for Windows SDK 2.0](https://www.microsoft.com/en-us/download/details.aspx?id=44561),
 no Visual Studio), then `npm run dist:hallway`. The bridge goes into the installer
 (`resources\kinect-bridge\`). The release workflow does not build this separate app; it builds the launcher, which contains the
-hallway and the bridge (docs/GUIDE.md §5b).
+hallway and the bridge (docs/GUIDE.md §3).
 
 ## Tracking: the Kinect on Windows, the webcam on macOS
 

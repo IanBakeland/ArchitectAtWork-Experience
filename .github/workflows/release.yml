@@ -1,4 +1,4 @@
-# Builds the desktop app, Architect@Work Experience (docs/GUIDE.md §5b: one app with all three experiences, the
+# Builds the desktop app, Architect@Work Experience (docs/GUIDE.md §3: one app with all three experiences, the
 # wall, the portal and the hallway), for macOS and Windows and publishes it as a GitHub Release. The
 # separate wall, portal and hallway apps are still built locally (npm run dist:wall …), not released. Runs when a version tag is pushed:
 #   npm version 1.0.0 --no-git-tag-version   (sets package.json), commit, then
@@ -6,7 +6,7 @@
 # Each app is built on its own operating system (electron-builder: native modules and installers
 # are built per platform). The room codes of the printed QR codes are built in (repository secrets
 # VITE_WALL_ROOM and VITE_PORTAL_ROOM), so phones connect without any set-up; settings.json can still
-# override them. The apps are not code signed (see docs/GUIDE.md).
+# override them. The apps are not code signed (see docs/GUIDE.md §11).
 name: Release desktop apps
 
 on:
@@ -52,7 +52,7 @@ jobs:
           $env:KINECTSDK20_DIR = $sdk
           cmd /c "kinect-bridge\build.bat < NUL"
           if (-not (Test-Path kinect-bridge\bin\KinectBridge.exe)) { throw 'KinectBridge.exe was not built' }
-      # The printed QR codes' rooms, built in (docs/GUIDE.md §8). Not in the repository: only the installers carry
+      # The printed QR codes' rooms, built in (docs/GUIDE.md §6). Not in the repository: only the installers carry
       # them. Missing or malformed (the Worker takes 8-64 of A-Z a-z 0-9 _ -): no release.
       - name: Check the room codes
         shell: bash
@@ -92,4 +92,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" apps/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Architect@Work Experience $GITHUB_REF_NAME" \
-            --notes "**Architect@Work Experience** for macOS (Apple Silicon) and Windows (x64): one app with all three experiences, the touch wall (LiDAR), the LED portal and the hallway (Kinect on Windows, webcam on macOS); docs/GUIDE.md §5b. Electron, with watchdogs for stability. Not code signed: see docs/GUIDE.md §5a for the first start."
+            --notes "**Architect@Work Experience** for macOS (Apple Silicon) and Windows (x64): one app with all three experiences, the touch wall (LiDAR), the LED portal and the hallway (Kinect on Windows, webcam on macOS); docs/GUIDE.md §3. Electron, with watchdogs for stability. Not code signed: see docs/GUIDE.md §3 for the first start."

@@ -316,7 +316,7 @@ differences; add to this list when you add one.
   keep TouchWall's own zone system (§6). Its *forced photo id* idea is kept: a product picked
   on a phone is a hand at its zone that forms exactly that product (see *Added*).
 - The presence / call-to-action text (`glsl_cta`, the "caught" text). TouchWall has its own
-  call to touch (the web opens for someone the distance sensor sees, docs/GUIDE.md §1, and *Added*).
+  call to touch (the web opens for someone the distance sensor sees, docs/GUIDE.md §2, and *Added*).
 - `glsl_labels` (opacity 0 in the TD file) and the label branches of the particle shaders.
 - `geo_connect`: it is not rendered in the TD file, so the link age, energy and photo ids it
   needs are not computed. The bridges themselves are drawn by the web, as in TD.

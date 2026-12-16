@@ -47,7 +47,7 @@ What the app takes care of:
   screen; the launcher restarts a crashed experience. With `{"start": "wall"}` in its `settings.json` it
   starts by itself after a reboot, and a saved calibration goes straight to live.
 - **Everything is a setting, not code.** Ports, cameras, room codes, full screen: `settings.json` in the
-  app's user folder ([guide §5a](docs/GUIDE.md#5a-desktop-apps-electron-with-watchdogs)).
+  app's user folder ([guide §3](docs/GUIDE.md#settings)).
 - **The printed QR codes work out of the box**: the release has their room codes built in.
 
 > The apps are not code signed. First start on a Mac: right-click → **Open**. On Windows: **More info** →

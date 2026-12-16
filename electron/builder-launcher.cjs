@@ -1,7 +1,7 @@
 // electron-builder config of Architect@Work Experience, the launcher app (electron/launcher.js): one app with all three
 // experiences. The wall's config (package.json "build") with its own name, id, icon and file names;
 // the launcher as main (it starts electron/main.js per experience), all pages (the hallway's too), and
-// on Windows the Kinect bridge (kinect-bridge\build.bat first, on the build PC: docs/GUIDE.md "Hallway").
+// on Windows the Kinect bridge (kinect-bridge\build.bat first, on the build PC: docs/GUIDE.md §11).
 // The three separate apps (package.json, builder-portal.cjs, builder-hallway.cjs) stay as they are.
 const { build } = require('../package.json');
 

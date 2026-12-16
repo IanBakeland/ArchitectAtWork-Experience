@@ -1,5 +1,5 @@
 // ─── TouchWall desktop app: Electron main process ───────────────────────────────────────────
-// One main process, three apps (package.json "build", docs/GUIDE.md "Desktop apps"):
+// One main process, three apps (package.json "build", docs/GUIDE.md §3):
 //   wall     the touch wall (index.html) with the LiDAR bridge inside the app
 //   portal   the LED portal (portal.html): mode "led" over the two LED screens with a webcam, or "demo"
 //            (the 3D model, for the jury)
@@ -79,7 +79,7 @@ function log(level, msg, meta) {
 // ─── Settings: settings.json in the user folder, created on the first start ─────────────────────
 // room        the room code of a printed QR code; empty = the one built in (the release: the printed codes,
 //             repository secrets), else the page makes one and keeps it.
-//             Never in the build: the release is public (docs/GUIDE.md, Phones online).
+//             Never in the build: the release is public (docs/GUIDE.md §6, §11).
 // lidar       wall only: "" auto-detect, "fake", "off", or a serial port (/dev/cu.usbserial-…, COM3)
 // sensor      wall only, the ESP32 distance sensor: "" auto-detect, "off", or a serial port
 // input       wall only: "lidar" or "mouse"

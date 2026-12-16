@@ -3,7 +3,7 @@
 The choices behind the Architect@Work Experience (TouchWall, LED portal, hallway), each with the
 problem, what else was considered, why this, its limits, how it was checked and what it gave. Only
 evidence that exists in this repository or its history is cited; what was **not** measured or tested is
-said so. Longer background: docs/GUIDE.md §2 (stack), §9 (tests and measurements), DESIGN.md, docs/hallway.md.
+said so. Longer background: docs/GUIDE.md §12 (stack), §10 (tests and measurements), DESIGN.md, docs/hallway.md.
 
 OLRs (DEVINE): **OLR01-I-1** strategic concept development (reliable, intuitive, low-latency interaction,
 a finished prototype) · **OLR02-I-1** methodological project management (justified choices, architecture,
@@ -41,10 +41,10 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
   the fake wall, tests and the online build never load it. The bridge must never throw from an event
   handler (it would take the page server down): every port has an `error` listener.
 - **Tested:** `test/bridge.test.js` drives the driver on serialport's mock port (resync after a stray byte,
-  unplug mid-scan); docs/GUIDE.md §9: 9.9 Hz through the Vite server with the fake wall, a Vite restart hands the bridge over.
+  unplug mid-scan); docs/GUIDE.md §10: 9.9 Hz through the Vite server with the fake wall, a Vite restart hands the bridge over.
 - **Result:** the restart loop, the extra port and the proxy disappeared. A day after the switch the wall
   stopped seeing the bottom of the image; the cause was the lidar tilted ~1° by its cable, found by
-  comparing with the previous day's calibration — not Node (docs/GUIDE.md §2).
+  comparing with the previous day's calibration — not Node (docs/GUIDE.md §12).
 
 ## 2. Touch processing as pure, tested modules in the page
 
@@ -54,9 +54,9 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
 - **Chosen:** `detect.js` → `tracker.js` → `pipeline.js`, pure functions (no DOM, no network), tuning values
   in `DEFAULTS` / `TRACKER_DEFAULTS` with their unit and reason. The bridge only reads the sensor.
 - **Why:** pure code runs in Node, so the whole pipeline is replayed against a scripted fake wall (`bridge/fake.js`).
-- **Limits:** one scan plane: hovering a finger's width from the wall counts, two hands on one ray hide each other (docs/GUIDE.md §11).
+- **Limits:** one scan plane: hovering a finger's width from the wall counts, two hands on one ray hide each other (docs/GUIDE.md §14).
 - **Tested:** `test/detect.test.js`, `tracker.test.js`, `pipeline.test.js` (480 revolutions of the visitor script).
-- **Result (docs/GUIDE.md §9, measured on Apple silicon):** median 0.012 ms per revolution; no stray became a touch;
+- **Result (docs/GUIDE.md §10, measured on Apple silicon):** median 0.012 ms per revolution; no stray became a touch;
   worst calibration error 46 mm (0.8 % of the image); one hand tracked 95 %, three hands 100 % of the time.
 
 ## 3. Calibration: a homography in the raw lidar frame
@@ -122,7 +122,7 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
   heap above 88 %); layers 2–3 in `electron/main.js` (heartbeat, crash events, a hidden replacement window swapped in on `ready`).
 - **Why:** a browser reload shows a blank screen; the swap does not.
 - **Tested:** Shift+W freezes the hallway on purpose and it recovers with its saved state (docs/hallway.md).
-  docs/GUIDE.md §9: a 3-minute soak test kept the JS heap flat at ~250 MB. **Not measured:** multi-day runs.
+  docs/GUIDE.md §10: a 3-minute soak test kept the JS heap flat at ~250 MB. **Not measured:** multi-day runs.
 
 ## 10. WebGL2 fallback for the hallway only
 
@@ -141,9 +141,9 @@ real-time rendering, coordinate transformations, hardware abstraction, robustnes
 - **Alternatives:** moving the platform code into `platform/windows/` and `platform/macos/` folders. Not done: the
   platform split already exists in three named places (`pickSource()`, `findPort()`, `electron/`), the moves would touch
   the installed experiences and every document without changing behaviour, and AGENTS.md forbids refactoring the
-  wall and the portal for other work. Instead the split is documented (docs/GUIDE.md §3a, AGENTS.md §5a).
+  wall and the portal for other work. Instead the split is documented (docs/GUIDE.md §9, AGENTS.md §5a).
 - **Chosen:** `src/shared/page.js` (`particleCount()`, `toggleFullscreen()`) with `test/page.test.js`; the listener fix;
-  `dev:fake` as `vite --mode fake`; corrected references; docs/GUIDE.md §3a *Windows and macOS*, AGENTS.md §5a, DESIGN.md §1a.
+  `dev:fake` as `vite --mode fake`; corrected references; docs/GUIDE.md §9 *Windows and macOS*, AGENTS.md §5a, DESIGN.md §1a.
 - **Tested (2026-12-12, Apple M4, macOS 27.2, Chrome for Testing 156, headless with a window, `npm run dev:fake`):**
   `npm test` 89/89, `npm run build` passes. Before → after, frames per second over 3 s (noisy, a headless window; use
   them to spot a regression, not as the event's numbers):
